@@ -10,6 +10,8 @@
 - 공개 소스에는 배포용 인증 정보가 없습니다. 새 설치에서 KAZUMI_APPID와 KAZUMI_KEY가 없으면 Bangumi 직접 연결이 기본입니다. 기존 설정이 미러라면 네트워크 설정에서 직접 연결을 선택할 수 있습니다. DANDANAPI_APPID와 DANDANAPI_KEY가 없으면 DandanPlay 댓글 기능이 제한될 수 있습니다. 키는 앱에 포함되므로 배포 권한이 있는 값만 사용하세요.
 
 ## 빌드
+ 
+저장소에는 글꼴이 분할 저장되어 있습니다. 아래 빌드 스크립트가 자동으로 복원하고 SHA-256을 검사합니다. 개발 환경에서 직접 실행할 때는 먼저 `bash tool/prepare_font.sh`를 실행하세요.
 
 macOS에서 Xcode, iOS SDK, Flutter stable 3.50.3 이상, CocoaPods, CMake, Ninja가 필요합니다. 원본 IPA의 빌드 SDK는 iOS 27.1입니다. 의존성은 빌드 시 내려받습니다.
 
