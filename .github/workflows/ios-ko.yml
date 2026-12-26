@@ -14,7 +14,14 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-      - run: brew install cmake ninja
+      - name: Check native build tools
+        run: |
+          for tool in cmake ninja; do
+            if ! command -v "$tool" >/dev/null; then
+              HOMEBREW_NO_AUTO_UPDATE=1 brew install "$tool"
+            fi
+            "$tool" --version
+          done
       - name: Build Korean IPA
         env:
           DANDANAPI_APPID: ${{ secrets.DANDANAPI_APPID }}
