@@ -1,3 +1,4 @@
+import 'package:kazumi/korean/ko.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -111,8 +112,8 @@ class BangumiTimelineCard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          title,
+        KoreanText(title, (koTitle)=>Text(
+          koTitle,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: theme.textTheme.titleMedium?.copyWith(
@@ -121,7 +122,7 @@ class BangumiTimelineCard extends StatelessWidget {
             fontWeight: FontWeight.w700,
             height: _titleLineHeight,
           ),
-        ),
+        ), item:bangumiItem),
         if (supportingText.isNotEmpty) ...[
           const SizedBox(height: _metadataGap),
           Text(

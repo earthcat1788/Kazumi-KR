@@ -1,3 +1,4 @@
+import 'package:kazumi/korean/ko.dart';
 import 'package:flutter/material.dart';
 import 'package:kazumi/bbcode/bbcode_widget.dart';
 import 'package:kazumi/bean/widget/bangumi_avatar.dart';
@@ -342,10 +343,10 @@ class _CommentBody extends StatelessWidget {
         color: colors.onSurface,
         height: compact ? 1.55 : 1.6,
       ),
-      child: BBCodeWidget(
-        bbcode: content,
+      child: KoreanText(content, (v)=>BBCodeWidget(
+        bbcode: v,
         textScaler: MediaQuery.textScalerOf(context),
-      ),
+      )),
     );
   }
 }

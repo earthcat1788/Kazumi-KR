@@ -1,3 +1,4 @@
+import 'package:kazumi/korean/ko.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_rating_bar/flutter_rating_bar.dart';
 import 'package:kazumi/bean/widget/collect_button.dart';
@@ -30,14 +31,14 @@ class BangumiInfoCardV extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            bangumiItem.nameCn == ''
+          KoreanText(bangumiItem.nameCn == ''
                 ? bangumiItem.name
-                : (bangumiItem.nameCn),
+                : (bangumiItem.nameCn), (koTitle)=>Text(
+            koTitle,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: Theme.of(context).textTheme.headlineSmall,
-          ),
+          ), item:bangumiItem),
           SizedBox(height: 16),
           Expanded(
             child: Row(

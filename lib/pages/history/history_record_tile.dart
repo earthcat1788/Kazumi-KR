@@ -1,3 +1,4 @@
+import 'package:kazumi/korean/ko.dart';
 import 'package:flutter/material.dart';
 import 'package:kazumi/bean/card/network_img_layer.dart';
 import 'package:kazumi/bean/widget/kazumi_menu.dart';
@@ -108,11 +109,11 @@ class HistoryRecordTile extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(title,
+                    KoreanText(title, (koTitle)=>Text(koTitle,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w700)),
+                            ?.copyWith(fontWeight: FontWeight.w700)), item:history.bangumiItem),
                     const SizedBox(height: 6),
                     Text(episode,
                         maxLines: 1,

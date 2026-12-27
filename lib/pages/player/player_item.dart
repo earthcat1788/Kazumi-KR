@@ -1,3 +1,4 @@
+import 'package:kazumi/korean/ko.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:kazumi/pages/player/player_item_panel.dart';
@@ -1077,6 +1078,7 @@ class _PlayerItemState extends State<PlayerItem>
   // Wall-clock playback beyond which a position change is a jump.
   static const _maxPlaybackStep = Duration(milliseconds: 1500);
 
+  int _warmSecond=-1;
   void _emitDanmakusPlayedTo(Duration position) {
     final previous = _lastDanmakuPosition;
     final step = position - previous;
@@ -1095,6 +1097,15 @@ class _PlayerItemState extends State<PlayerItem>
       return;
     }
 
+    final useKorean=Ko.enabled('comments');
+    if(useKorean && _warmSecond!=position.inSeconds){
+      _warmSecond=position.inSeconds;
+      for(final d in playerController.danmaku.danmakusPlayedBetween(position,position+const Duration(seconds:6)).take(60)){
+        if(_isDanmakuSourceEnabled(d)&&!myController.isDanmakuBlocked(d.message)) {
+          unawaited(Ko.translate(d.message));
+        }
+      }
+    }
     for (final danmaku
         in playerController.danmaku.danmakusPlayedBetween(previous, position)) {
       if (!_isDanmakuSourceEnabled(danmaku) ||
@@ -1103,7 +1114,7 @@ class _PlayerItemState extends State<PlayerItem>
       }
       playerController.danmaku.canvasController.addDanmaku(
         DanmakuContentItem(
-          danmaku.message,
+          useKorean?Ko.ready(danmaku.message):danmaku.message,
           color: _danmakuColor ? danmaku.color : Colors.white,
           type: _danmakuItemType(danmaku),
         ),

@@ -1,3 +1,4 @@
+import 'package:kazumi/korean/ko.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:kazumi/app_module.dart';
@@ -27,6 +28,7 @@ import 'package:kazumi/navigation.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await Ko.init();
   registerMsixPathProvider();
   AppDeepLinks().start();
   registerEchHttpLicenses();

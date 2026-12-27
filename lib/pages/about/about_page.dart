@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import 'package:kazumi/bean/settings/settings_detail_scaffold.dart';
 import 'package:kazumi/bean/widget/content_section.dart';
@@ -16,6 +17,10 @@ class AboutPage extends StatelessWidget {
         body: AboutContent(
           children: [
             _ProjectHeader(onCheckUpdate: onCheckUpdate),
+            const SizedBox(height: 16),
+            Center(child: SvgPicture.asset('assets/images/tmdb.svg',width:132,semanticsLabel:'TMDB')),
+            const SizedBox(height: 8),
+            const Text('This product uses the TMDB API but is not endorsed or certified by TMDB.',textAlign:TextAlign.center),
             const SizedBox(height: 24),
             LayoutBuilder(builder: (context, constraints) {
               final sections = [

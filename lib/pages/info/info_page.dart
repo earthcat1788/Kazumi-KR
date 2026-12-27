@@ -1,3 +1,4 @@
+import 'package:kazumi/korean/ko.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
@@ -360,11 +361,11 @@ class _InfoPageState extends State<InfoPage>
                     child: Container(
                       width: double.infinity,
                       alignment: Alignment.centerLeft,
-                      child: Text(
-                        infoController.bangumiItem.nameCn == ''
+                      child: KoreanText(infoController.bangumiItem.nameCn == ''
                             ? infoController.bangumiItem.name
-                            : infoController.bangumiItem.nameCn,
-                      ),
+                            : infoController.bangumiItem.nameCn, (koTitle)=>Text(
+                        koTitle,
+                      ), item:infoController.bangumiItem),
                     ),
                   ),
                 ),

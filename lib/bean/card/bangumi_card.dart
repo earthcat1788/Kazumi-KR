@@ -1,3 +1,4 @@
+import 'package:kazumi/korean/ko.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_modular/flutter_modular.dart';
 import 'package:kazumi/bean/card/network_img_layer.dart';
@@ -70,14 +71,14 @@ class BangumiContent extends StatelessWidget {
               .floor()
               .clamp(1, 3);
           painter.dispose();
-          return Text(
-            bangumiItem.nameCn,
+          return KoreanText(bangumiItem.nameCn.isEmpty?bangumiItem.name:bangumiItem.nameCn, (koTitle)=>Text(
+            koTitle,
             textAlign: TextAlign.start,
             style: style,
             textScaler: textScaler,
             maxLines: lines,
             overflow: TextOverflow.ellipsis,
-          );
+          ), item:bangumiItem);
         }),
       ),
     );

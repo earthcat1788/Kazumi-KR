@@ -34,6 +34,12 @@ const List<_SettingsGroup> _settingsGroups = [
     title: '재생',
     categories: [
       _SettingsCategory(
+        label: '한국어 콘텐츠',
+        description: 'TMDB 작품 정보, AI 댓글 번역 및 자막',
+        icon: Icons.translate,
+        path: '/settings/korean',
+      ),
+      _SettingsCategory(
         label: '재생 설정',
         description: '디코딩, 렌더링 및 재생 방식',
         icon: Icons.display_settings_rounded,

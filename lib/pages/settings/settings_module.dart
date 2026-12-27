@@ -1,3 +1,4 @@
+import 'package:kazumi/korean/settings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_modular/flutter_modular.dart';
 import 'package:kazumi/pages/about/about_module.dart';
@@ -35,6 +36,7 @@ final settingsModule = createModule(
       children: (sub) {
         sub
           ..route('/', child: (context, state) => const SettingsIndexPage())
+          ..route('/korean', child: (context, state) => const KoreanSettings())
           ..route('/sync', child: (context, state) => const SyncSettingsPage())
           ..route('/bangumi/',
               child: (context, state) => const BangumiSyncPage())

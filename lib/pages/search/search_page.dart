@@ -1,3 +1,4 @@
+import 'package:kazumi/korean/ko.dart';
 import 'package:kazumi/utils/ko_labels.dart';
 import 'dart:math' as math;
 

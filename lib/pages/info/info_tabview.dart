@@ -1,3 +1,4 @@
+import 'package:kazumi/korean/ko.dart';
 import 'package:kazumi/utils/ko_labels.dart';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
@@ -92,8 +93,8 @@ class _InfoTabViewState extends State<InfoTabView> {
             children: [
               Text('소개', style: TextStyle(fontSize: 18)),
               const SizedBox(height: 8),
-              LayoutBuilder(builder: (context, constraints) {
-                final span = TextSpan(text: widget.bangumiItem.summary);
+              KoreanText(widget.bangumiItem.summary, (summary)=>LayoutBuilder(builder: (context, constraints) {
+                final span = TextSpan(text: summary);
                 final tp =
                     TextPainter(text: span, textDirection: TextDirection.ltr);
                 tp.layout(maxWidth: constraints.maxWidth);
@@ -108,7 +109,7 @@ class _InfoTabViewState extends State<InfoTabView> {
                             ? maxWidth
                             : MediaQuery.sizeOf(context).width - 32,
                         child: SelectableText(
-                          widget.bangumiItem.summary,
+                          summary,
                           textAlign: TextAlign.start,
                           scrollBehavior: const ScrollBehavior().copyWith(
                             scrollbars: false,
@@ -129,13 +130,13 @@ class _InfoTabViewState extends State<InfoTabView> {
                   );
                 } else {
                   return SelectableText(
-                    widget.bangumiItem.summary,
+                    summary,
                     textAlign: TextAlign.start,
                     scrollPhysics: NeverScrollableScrollPhysics(),
                     selectionHeightStyle: ui.BoxHeightStyle.max,
                   );
                 }
-              }),
+              }), item:widget.bangumiItem,summary:true),
               const SizedBox(height: 16),
               Text('태그', style: TextStyle(fontSize: 18)),
               const SizedBox(height: 8),
@@ -579,8 +580,8 @@ class _RelatedBangumiCardH extends StatelessWidget {
                         Expanded(
                           child: Align(
                             alignment: Alignment.topLeft,
-                            child: Text(
-                              title,
+                            child: KoreanText(title, (koTitle)=>Text(
+                              koTitle,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               textScaler: textScaler,
@@ -588,7 +589,7 @@ class _RelatedBangumiCardH extends StatelessWidget {
                                 color: colorScheme.onSurface,
                                 fontWeight: FontWeight.w600,
                               ),
-                            ),
+                            ), item:bangumiItem),
                           ),
                         ),
                         Text(

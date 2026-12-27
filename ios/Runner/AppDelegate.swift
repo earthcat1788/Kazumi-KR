@@ -2,6 +2,103 @@ import UIKit
 import Flutter
 import AVKit
 import app_links
+import SwiftUI
+import Translation
+import NaturalLanguage
+import Security
+
+@available(iOS 26.0, *)
+private struct PrepareKorean: View {
+    let code: String
+    let finish: (Bool) -> Void
+    var body: some View {
+        VStack(spacing: 20) {
+            ProgressView()
+            Text("기기 내 번역 언어 준비 중")
+            Button("닫기") { finish(false) }
+        }.translationTask(source: Locale.Language(identifier: code),
+                          target: Locale.Language(identifier: "ko")) { session in
+            do {
+                try await session.prepareTranslation()
+                await MainActor.run { finish(true) }
+            } catch {
+                await MainActor.run { finish(false) }
+            }
+        }
+    }
+}
+
+private func koreanBridge(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
+    let args = call.arguments as? [String: String] ?? [:]
+    if call.method == "readKey" || call.method == "saveKey" {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "KazumiKR.tmdb",
+            kSecAttrAccount as String: "read"
+        ]
+        if call.method == "readKey" {
+            var read = query
+            read[kSecReturnData as String] = true
+            var data: CFTypeRef?
+            SecItemCopyMatching(read as CFDictionary, &data)
+            result((data as? Data).flatMap { String(data: $0, encoding: .utf8) } ?? "")
+        } else if let key = args["key"], !key.isEmpty {
+            let attrs: [String: Any] = [
+                kSecValueData as String: Data(key.utf8),
+                kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+            ]
+            var status = SecItemUpdate(query as CFDictionary, attrs as CFDictionary)
+            if status == errSecItemNotFound {
+                status = SecItemAdd(query.merging(attrs) { _, b in b } as CFDictionary, nil)
+            }
+            result(status == errSecSuccess)
+        } else {
+            let status = SecItemDelete(query as CFDictionary)
+            result(status == errSecSuccess || status == errSecItemNotFound)
+        }
+        return
+    }
+    guard #available(iOS 26.0, *) else { result(nil); return }
+    Task { @MainActor in
+        if call.method == "prepare", let code = args["code"] {
+            guard var top = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
+                .flatMap({ $0.windows }).first(where: { $0.isKeyWindow })?.rootViewController
+            else { result(false); return }
+            while let next = top.presentedViewController { top = next }
+            var done = false
+            let screen = UIHostingController(rootView: PrepareKorean(code: code) { [weak top] ok in
+                guard !done else { return }
+                done = true
+                top?.dismiss(animated: true)
+                result(ok)
+            })
+            screen.isModalInPresentation = true
+            top.present(screen, animated: true)
+            return
+        }
+        guard let text = args["text"], !text.isEmpty else { result(nil); return }
+        var language = args["code"] ?? ""
+        if language.isEmpty {
+            if text.range(of: "[ぁ-ヿ]", options: .regularExpression) != nil { language = "ja" }
+            else if text.range(of: "[가-힣]", options: .regularExpression) != nil { language = "ko" }
+            else if text.range(of: "[一-龥]", options: .regularExpression) != nil {
+                language = NLLanguageRecognizer.dominantLanguage(for: text) == .traditionalChinese ? "zh-Hant" : "zh-Hans"
+            } else { language = NLLanguageRecognizer.dominantLanguage(for: text)?.rawValue ?? "en" }
+        }
+        if language == "ko" { result(text); return }
+        let source = Locale.Language(identifier: language)
+        let target = Locale.Language(identifier: "ko")
+        guard await LanguageAvailability().status(from: source, to: target) == .installed else {
+            result(nil); return
+        }
+        do {
+            let session = TranslationSession(installedSource: source, target: target)
+            let translated = try await session.translate(text)
+            result(translated.targetText)
+        } catch { result(nil) }
+    }
+}
+
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -38,6 +135,9 @@ import app_links
                 result(FlutterMethodNotImplemented)
             }
         }
+
+        let koreanChannel = FlutterMethodChannel(name: "kazumi/ko", binaryMessenger: engineBridge.applicationRegistrar.messenger())
+        koreanChannel.setMethodCallHandler { call, result in koreanBridge(call, result) }
 
         let storageChannel = FlutterMethodChannel(
             name: "com.predidit.kazumi/storage",

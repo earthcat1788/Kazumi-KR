@@ -172,12 +172,12 @@ class _SearchResultCard extends StatelessWidget {
             const SizedBox(height: titleSpacing),
             SizedBox(
                 height: titleHeight,
-                child: Text(
-                  title,
+                child: KoreanText(title, (koTitle)=>Text(
+                  koTitle,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: titleStyle,
-                )),
+                ), item:item)),
             const SizedBox(height: metadataSpacing),
             Row(children: [
               if (showRating && item.ratingScore > 0) ...[

@@ -1,3 +1,5 @@
+import 'package:kazumi/korean/ko.dart';
+import 'package:kazumi/korean/subtitles.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -825,8 +827,8 @@ class _PlayerItemPanelState extends State<PlayerItemPanel> {
                 child: dtb.DragToMoveArea(
                   child: compact
                       ? const SizedBox(height: 40)
-                      : Text(
-                          ' ${videoPageController.title} [${videoPageController.roadList[videoPageController.selectedEpisode.road].identifier[videoPageController.selectedEpisode.episode - 1]}]',
+                      : KoreanText(videoPageController.title, (koTitle)=>Text(
+                          ' ${koTitle} [${videoPageController.roadList[videoPageController.selectedEpisode.road].identifier[videoPageController.selectedEpisode.episode - 1]}]',
                           style: TextStyle(
                             color: Colors.white,
                             fontSize: Theme.of(context)
@@ -835,7 +837,7 @@ class _PlayerItemPanelState extends State<PlayerItemPanel> {
                                 .fontSize,
                             overflow: TextOverflow.ellipsis,
                           ),
-                        ),
+                        ), item:videoPageController.bangumiItem),
                 ),
               ),
               _forwardButton(),
@@ -905,6 +907,7 @@ class _PlayerItemPanelState extends State<PlayerItemPanel> {
                     onPressed: widget.showDanmakuSwitch,
                     label: '화면 댓글 변경',
                   ),
+                  KazumiMenuItem(label:'한국어 자막',onPressed:()=>showKoreanSubtitles(this.context,playerController.playback.mediaPlayer)),
                   if (compact) _danmakuSettingsMenuItem,
                   KazumiMenuItem(
                     onPressed: widget.showVideoInfo,
