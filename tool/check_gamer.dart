@@ -16,12 +16,18 @@ Future<void> main()async{
   final rows=GamerData.parse([{'time':'123','text':' test ','position':1,'color':'#ff0000'},{}]);
   if(rows.single['p']!='12.3,5,16711680,[Gamer]'||rows.single['m']!='test')throw StateError('danmaku format');
   print('PASS Gamer ID, episodes, timing and color');
+  for(final series in [sn,index.values.first[0] as int,index.values.elementAt(index.length~/2)[0] as int]){
+    try{
+      final actual=await GamerData.episodes(series);
+      print('Live Gamer series $series episodes ${actual.length}, E01 ${actual[1]}');
+      if(actual[1]!=null){
+        final comments=await GamerData.comments(actual[1]!);
+        print('Live Gamer $series E01 comments ${comments.length}');
+      }
+    }catch(e){print('Gamer episode test: $series $e');}
+  }
   try{
-    final actual=await GamerData.episodes(sn);
-    print('Live Gamer episodes ${actual.length}, E01 ${actual[1]}');
-  }catch(e){print('Gamer episode test: $e');}
-  try{
-    final actual=await GamerData.comments(sn);
-    print('Live Gamer E01 comments ${actual.length}');
-  }catch(e){print('Gamer comment test: $e');}
+    final actual=await BiliComments.episodes(28228168);
+    if(actual[1]!=null)print('Live Bilibili E01 comments ${(await BiliComments.comments(actual[1]!)).length}');
+  }catch(e){print('Bilibili sample unavailable: $e');}
 }

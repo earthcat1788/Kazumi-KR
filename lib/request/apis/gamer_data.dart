@@ -19,7 +19,7 @@ class GamerData {
     final main=groups is List&&groups.isNotEmpty?groups.first:groups is Map?groups['0']:null;
     if(main is List){
       for(final v in main.whereType<Map>()){
-        final number=int.tryParse('${v["volume"]}');
+        final number=int.tryParse('${v["volume"]}'.trim().replaceFirst(RegExp(r'\.0+$'),''));
         final sn=int.tryParse('${v["video_sn"]}');
         if(number!=null&&number>0&&sn!=null&&sn>0)episodes.putIfAbsent(number,()=>sn);
       }
@@ -27,11 +27,25 @@ class GamerData {
     return episodes;
   }
 
-  static Future<Map<int,int>> episodes(int first)async{
-    final data=await _get('mobile_app/anime/v3/video.php',{'sn':first});
-    final result=volumes(data['anime'] as Map);
-    if(result.isEmpty)throw const FormatException('Gamer 회차 정보 없음');
-    return result;
+  static Future<Map<int,int>> episodes(int series)async{
+    // bangumi-data stores the animeRef SN. Each episode has its own video_sn.
+    Future<Map<int,int>> lookup(Map<String,int> query)async{
+      final data=await _get('mobile_app/anime/v3/video.php',query);
+      final anime=data['anime'] as Map;
+      if(anime['anime_sn']!=null&&'${anime["anime_sn"]}'!='$series')throw const FormatException('Gamer 작품 불일치');
+      final result=volumes(anime);
+      if(result.isEmpty)throw const FormatException('Gamer 회차 정보 없음');
+      return result;
+    }
+    try{return await lookup({'anime_sn':series});}catch(_){
+      final ref=await _client.get<String>('https://ani.gamer.com.tw/animeRef.php',
+        queryParameters:{'sn':series},options:Options(responseType:ResponseType.plain,
+          followRedirects:false,validateStatus:(s)=>s!=null&&s>=200&&s<400));
+      final dest=ref.requestOptions.uri.resolve(ref.headers.value('location')??'');
+      final video=int.tryParse(dest.queryParameters['sn']??'');
+      if(dest.host!='ani.gamer.com.tw'||dest.path!='/animeVideo.php'||video==null)rethrow;
+      return lookup({'sn':video});
+    }
   }
 
   static List<Map<String,dynamic>> parse(List rows){

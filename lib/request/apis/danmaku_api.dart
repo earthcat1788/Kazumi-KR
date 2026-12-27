@@ -15,7 +15,7 @@ import 'package:kazumi/services/storage/storage.dart';
 class DanmakuApi {
   static final DanmakuClient _client = DanmakuClient.instance;
 
-  // Negative series IDs identify Gamer video SNs. Keep namespaces separate.
+  // Negative series IDs identify external catalogs. Keep namespaces separate.
   static final _catalog=rootBundle.loadString('assets/statements/gamer.json')
       .then((json)=>jsonDecode(json) as Map);
   static final _secondary=<int,int>{};
@@ -138,7 +138,7 @@ class DanmakuApi {
     for(final source in [first,if(_secondary.containsKey(first))_secondary[first]!]){
       try{
         final bili=source>=BiliComments.offset;
-        final sn=episode==1&&!bili?source:(await _episodes(source))[episode];
+        final sn=(await _episodes(source))[episode];
         if(sn==null)continue;
         final rows=await _gamerComments(sn+(bili?BiliComments.offset:0));
         if(rows.isNotEmpty)return rows;
