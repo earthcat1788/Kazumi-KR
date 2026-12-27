@@ -158,11 +158,29 @@ class Ko {
       final result=await KoreanMetadata.load(id:item.id,name:item.name,year:year,
         aliases:[...item.alias,item.nameCn],cached:cached,fetch:token.isEmpty?null:get);
       if(generation!=revision.value)return result;
+      final series=SeriesName.parse(item.name);
+      if(result['tmdb']==null&&series.number!=null&&token.isNotEmpty){
+        try{result.addAll(await series.lookup(get,year));}catch(_){}
+      }
+      if(result['tmdb']!=null&&token.isNotEmpty&&generation==revision.value)LocalKo.put(cacheId,jsonEncode(result));
+      final custom=prefs?.getString('ko.customTitle.${item.id}');
+      if(custom!=null){
+        result['title']=custom;
+      }else if(series.base=='ぐらんぶる'&&(series.number!=null||year==2018)){
+        result['title']=series.format('그랑블루');
+      }else if(result['title']==null){
+        String? alias=series.koreanAlias(item.alias);
+        if(alias==null&&prefs?.getBool('ko.wiki')==true){
+          try{alias=await TitleFallback.wiki(series);}catch(_){}
+        }
+        if(alias!=null)result['title']=alias;
+      }
+      if(generation!=revision.value)return result;
       final title=result['title'];
       if(title!=null){
         LocalKo.put('lookup.${normalize(title)}',jsonEncode({item.nameCn,item.name}.where((s)=>s.trim().isNotEmpty).toList()));
       }
-      if(result['tmdb']!=null&&token.isNotEmpty)LocalKo.put(cacheId,jsonEncode(result));
+
       if(!KoreanMetadata.complete(result)||result.containsKey('localSummary')){
         Timer(const Duration(minutes:5),(){if(generation==revision.value)_titles.remove(id);});
       }

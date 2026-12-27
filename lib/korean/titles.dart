@@ -72,3 +72,45 @@ String koreanEpisode(String input) {
   if(m!=null)return format(m[1]!);
   return text.replaceAllMapped(RegExp(r'第\s*(\d+(?:\.\d+)?)\s*[集话話回]'),(m)=>format(m[1]!));
 }
+
+class TitleFallback {
+  static final _wiki=Dio(BaseOptions(followRedirects:false,connectTimeout:const Duration(seconds:3),
+    receiveTimeout:const Duration(seconds:4),headers:{'User-Agent':'Kazumi-KR/2.5.1 (https://github.com/earthcat1788/Kazumi-KR)'}));
+  static Future<void> _next=Future.value();
+  static Future<String?> wiki(SeriesName series)async{
+    final base=series.base;
+    if(!RegExp('[ぁ-ヿ一-龥]').hasMatch(base)||base.contains('|')||base.contains(':'))return null;
+    final key='jawiki.${LocalKo.hash(base)}';
+    final prior=LocalKo.box?.get(key);
+    if(prior!=null)return series.format(prior);
+    final wait=_next;
+    _next=wait.then((_)=>Future<void>.delayed(const Duration(milliseconds:500)));
+    await wait;
+    if(Ko.prefs?.getBool('ko.wiki')!=true)return null;
+    final res=await _wiki.get<Map<String,dynamic>>('https://ja.wikipedia.org/w/api.php',queryParameters:{
+      'action':'query','format':'json','formatversion':2,'titles':base,'redirects':1,
+      'prop':'langlinks|categories|pageprops','lllang':'ko','cllimit':100,'ppprop':'disambiguation'});
+    final title=SeriesName(base,null).linkedTitle(res.data??{});
+    if(title!=null)LocalKo.put(key,title);
+    return title==null?null:series.format(title);
+  }
+
+  static Future<void> edit(BuildContext context,BangumiItem item,String current)async{
+    if(item.id<=0)return;
+    final key='ko.customTitle.${item.id}';
+    var value=Ko.prefs?.getString(key)??'';
+    final result=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('한국어 작품명 수정'),
+      content:TextFormField(initialValue:value,autofocus:true,maxLength:120,
+        decoration:InputDecoration(hintText:current,helperText:'이 작품에만 저장됩니다.'),
+        onChanged:(v)=>value=v),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx,''),child:const Text('자동으로 되돌리기')),
+        TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('취소')),
+        FilledButton(onPressed:(){if(value.trim().isNotEmpty)Navigator.pop(ctx,value.trim());},child:const Text('저장')),
+      ]));
+    if(result==null)return;
+    if(result.isEmpty){await Ko.prefs?.remove(key);}else{await Ko.prefs?.setString(key,result);}
+    Ko.refresh();
+  }
+}

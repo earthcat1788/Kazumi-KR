@@ -363,8 +363,9 @@ class _InfoPageState extends State<InfoPage>
                       alignment: Alignment.centerLeft,
                       child: KoreanText(infoController.bangumiItem.nameCn == ''
                             ? infoController.bangumiItem.name
-                            : infoController.bangumiItem.nameCn, (koTitle)=>Text(
-                        koTitle,
+                            : infoController.bangumiItem.nameCn, (koTitle)=>GestureDetector(
+                        onLongPress:()=>TitleFallback.edit(context,infoController.bangumiItem,koTitle),
+                        child:Text(koTitle),
                       ), item:infoController.bangumiItem),
                     ),
                   ),

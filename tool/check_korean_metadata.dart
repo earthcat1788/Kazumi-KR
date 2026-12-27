@@ -6,6 +6,20 @@ void check(bool ok,String label){
   print('PASS $label');
 }
 Future<void> main()async{
+  final blue=SeriesName.parse('ぐらんぶる Season 3');
+  check(blue.base=='ぐらんぶる'&&blue.format('그랑블루')=='그랑블루 3기','season split and Korean formatting');
+  check(SeriesName.parse('原作 第2期').number==2&&SeriesName.parse('원작 3기').number==3&&SeriesName.parse('86').number==null,'explicit season only');
+  Future<Map<String,dynamic>> tv(String path,Map<String,dynamic> params)async{
+    if(path=='search/tv')return {'results':[{'original_name':'ぐらんぶる','name':'그랑블루','genre_ids':[16],'id':17,'first_air_date':'2018-07-14'}]};
+    return {'id':17,'seasons':[{'season_number':3,'air_date':'2026-07-06','overview':'시즌 소개'}]};
+  }
+  final season=await blue.lookup(tv,2026);
+  check(season['title']=='그랑블루 3기'&&season['summary']=='시즌 소개','match by season air date');
+  check((await blue.lookup(tv,2025)).isEmpty,'reject wrong season air year');
+  check(blue.koreanAlias(['그랑블루','그랑블루 2기'])=='그랑블루 3기'&&blue.koreanAlias(['다른 이름','두 이름'])==null,'unique Korean alias only');
+  final wikiPage={'ns':0,'categories':[{'title':'Category:日本の漫画'}],'langlinks':[{'lang':'ko','title':'그랑블루 (만화)'}]};
+  check(blue.linkedTitle({'query':{'pages':[wikiPage]}})=='그랑블루 3기','linked Korean title');
+  check(blue.linkedTitle({'query':{'pages':[{...wikiPage,'pageprops':{'disambiguation':''}}]}})==null,'reject ambiguous wiki');
   Future<Map<String,String>> run(TmdbFetch? fetch,{int id=2567,String name='生徒会の一存',int year=2009,Map<String,String> cached=const {},List<String> aliases=const []})=>
     KoreanMetadata.load(id:id,name:name,year:year,aliases:aliases,cached:cached,fetch:fetch);
   final calls=<String>[];

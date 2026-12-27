@@ -1,3 +1,4 @@
+part 'series.dart';
 typedef TmdbFetch = Future<Map<String,dynamic>> Function(String path, Map<String,dynamic> params);
 
 class KoreanMetadata {
@@ -88,7 +89,7 @@ class KoreanMetadata {
           break;
         }
       }
-      if(data['tmdb']!=null&&!complete(data)){
+      if(data['tmdb']!=null&&data['season']==null&&!complete(data)){
         final details=await fetch('${data["kind"]}/${data["tmdb"]}',{'append_to_response':'translations,alternative_titles'});
         if(details['id'].toString()==data['tmdb']){
           data.addAll(readFields(details));
