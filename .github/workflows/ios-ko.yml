@@ -7,7 +7,6 @@ permissions:
   contents: read
 jobs:
   ipa:
-    if: "${{ !startsWith(github.event.head_commit.message, '[comments-test]') }}"
     runs-on: macos-26-intel
     timeout-minutes: 60
     steps:
