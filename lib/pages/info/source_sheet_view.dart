@@ -383,13 +383,13 @@ class _SourceSheetViewState extends State<_SourceSheetView> {
   Widget _buildResult(_SourceSearchGroup group, int index) {
     final theme = Theme.of(context);
     final result = group.results[index];
-    return SplitListRow(
+    return KoLabel(result.name,(localized)=>SplitListRow(
       first: index == 0,
       last: group.results.length == 1,
       onTap: () => widget.onPlay(group.name, result),
       child: Semantics(
         button: true,
-        label: '재생 ${result.name}, 제공처 ${group.name}',
+        label: '재생 $localized, 제공처 ${group.name}',
         excludeSemantics: true,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 64),
@@ -398,7 +398,7 @@ class _SourceSheetViewState extends State<_SourceSheetView> {
             child: Row(
               children: [
                 Expanded(
-                  child: Text(result.name,
+                  child: Text(localized,
                       style: theme.textTheme.bodyLarge?.copyWith(
                         color: theme.colorScheme.onSurface,
                       )),
@@ -411,7 +411,7 @@ class _SourceSheetViewState extends State<_SourceSheetView> {
           ),
         ),
       ),
-    );
+    ));
   }
 
   Widget _buildSearching() => ConstrainedBox(

@@ -1,3 +1,4 @@
+import 'package:kazumi/korean/ko.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';

@@ -1,3 +1,4 @@
+import 'package:kazumi/korean/ko.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -271,18 +272,18 @@ class _EpisodePickerListState extends State<_EpisodePickerList> {
 
             return Padding(
               padding: EdgeInsets.only(bottom: last ? 0 : splitListRowGap),
-              child: SplitListOptionRow(
+              child: KoEpisode(title,info.displaySubtitle(entry.listIndex),(localized,second)=>SplitListOptionRow(
                 key: ValueKey('comment-ep-${entry.listIndex}'),
                 badge: badgeText,
-                title: title,
-                subtitle: info.displaySubtitle(entry.listIndex),
-                semanticsLabel: '$badgeText，$title',
+                title: localized,
+                subtitle: second,
+                semanticsLabel: '$badgeText，$localized',
                 first: index == 0,
                 last: last,
                 selected: entry.listIndex == widget.selectedEpisode,
                 showSelectedCheck: true,
                 onTap: () => Navigator.of(context).pop(entry.listIndex),
-              ),
+              )),
             );
           },
         ),

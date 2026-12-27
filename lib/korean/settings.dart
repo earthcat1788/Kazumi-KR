@@ -44,7 +44,7 @@ class _KoreanSettingsState extends State<KoreanSettings>{
         for(final e in {'metadata':'작품명과 줄거리','comments':'감상평·답글·화면 댓글 번역','subs':'재생 시 한국어 자막 우선'}.entries)
           SwitchListTile(title:Text(e.value),value:Ko.enabled(e.key),onChanged:(v)=>Ko.change(e.key,v)),
         const Divider(),
-        const ListTile(title:Text('댓글 번역 방식'),subtitle:Text('작품 정보와 자막은 계속 기기에서 번역합니다.')),
+        const ListTile(title:Text('댓글 번역 방식'),subtitle:Text('외부 영어 자막에도 적용됩니다. GPT API는 전송 전 확인하고 무료 ChatGPT는 직접 복사·붙여넣기로 번역합니다.')),
         for(final e in {'apple':'Apple 기기 내 번역 · 기본','manual':'ChatGPT 무료 · 직접 번역','gpt':'GPT API · 자동 번역'}.entries)
           ListTile(leading:Icon(Ko.engine==e.key?Icons.radio_button_checked:Icons.radio_button_unchecked),
             title:Text(e.value),onTap:()async{
@@ -78,7 +78,7 @@ class _KoreanSettingsState extends State<KoreanSettings>{
         }),child:const Text('중국어 번역 테스트')),
         if(status.isNotEmpty)Padding(padding:const EdgeInsets.all(8),child:Text(status)),
         const Divider(),
-        ListTile(title:Text(Ko.key.isEmpty?'TMDB 연결 · 선택 사항':'TMDB 연결됨'),subtitle:const Text('등록하면 작품 원제를 TMDB로 보내 한국어 정보를 조회합니다. 정확히 일치하지 않으면 기기 내 번역을 사용합니다. 키는 이 기기의 키체인에 보관합니다.')),
+        ListTile(title:Text(Ko.key.isEmpty?'TMDB 연결 · 선택 사항':'TMDB 연결됨'),subtitle:const Text('등록하면 한글 검색어와 작품 원제를 TMDB로 보내 한국어 정보를 조회합니다. 정확히 일치하지 않으면 기기 내 번역을 사용합니다. 키는 이 기기의 키체인에 보관합니다.')),
         TextField(controller:token,obscureText:true,enableSuggestions:false,autocorrect:false,
           decoration:InputDecoration(labelText:'API 읽기 액세스 토큰 또는 v3 키',border:const OutlineInputBorder(),suffixIcon:IconButton(tooltip:'붙여넣기',icon:const Icon(Icons.content_paste),onPressed:()=>pasteKey(token)))),
         const SizedBox(height:10),
@@ -89,7 +89,7 @@ class _KoreanSettingsState extends State<KoreanSettings>{
         ]),
         const Divider(),
         SwitchListTile(title:const Text('외부 한글 자막 자동 검색'),value:Ko.prefs?.getBool('ko.autoSearch')??false,
-          subtitle:const Text('재생할 때 작품명과 회차를 곰랩 및 키를 등록한 사이트에 전송합니다. 한 건만 정확히 일치하면 자동 적용하고 여러 건이면 목록을 보여 줍니다.'),
+          subtitle:const Text('재생할 때 작품명과 회차를 곰랩 및 키를 등록한 사이트에 전송합니다. 한글 자막이 없으면 영어 자막을 검색합니다. 한 건만 정확히 일치하면 자동 적용하고 여러 건이면 목록을 보여 줍니다.'),
           onChanged:(v)=>Ko.change('autoSearch',v)),
         const ServiceKey('subdl','SubDL'),
         const ServiceKey('opensubtitles','OpenSubtitles'),

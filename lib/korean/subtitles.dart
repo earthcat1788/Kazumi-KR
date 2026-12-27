@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -12,6 +13,7 @@ import 'package:dio/dio.dart';
 import 'package:archive/archive.dart' show ZipDecoder;
 import 'package:url_launcher/url_launcher.dart';
 part 'search.dart';
+part 'caption_translation.dart';
 
 String sourceCode(SubtitleTrack t){
   final lang=(t.language??'').toLowerCase().split(RegExp('[-_]')).first;

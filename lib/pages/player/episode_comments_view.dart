@@ -1,3 +1,4 @@
+import 'package:kazumi/korean/ko.dart';
 import 'package:flutter/material.dart';
 
 import 'package:kazumi/bean/card/user_comments_card.dart';
@@ -61,13 +62,13 @@ class EpisodeCommentsView extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      SplitListSelectorCard(
+                      KoEpisode(title,info.displaySubtitle(episode),(localized,second)=>SplitListSelectorCard(
                         leading: Text(badgeText),
-                        title: title,
-                        subtitle: info.displaySubtitle(episode),
-                        semanticsLabel: '토론 회차 변경, $badgeText, $title',
+                        title: localized,
+                        subtitle: second,
+                        semanticsLabel: '토론 회차 변경, $badgeText, $localized',
                         onTap: onSelectEpisode,
-                      ),
+                      )),
                       const SizedBox(height: 8),
                       _CommentsControlBar(
                         availableWidth: contentWidth,

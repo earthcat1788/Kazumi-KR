@@ -1,3 +1,4 @@
+import 'package:kazumi/korean/ko.dart';
 import 'dart:io';
 
 import 'package:mobx/mobx.dart';
@@ -27,6 +28,8 @@ abstract class _SearchPageController with Store {
   final ICollectRepository _collectRepository;
   final ISearchHistoryRepository _searchHistoryRepository;
 
+  List<String> _terms=[];
+  int _term=0;
   int _searchOffset = 0;
   int _searchGeneration = 0;
 
@@ -99,9 +102,15 @@ abstract class _SearchPageController with Store {
       isTimeOut = bangumiList.isEmpty;
       return;
     }
+    if(type!='add'||_terms.isEmpty){
+      final terms=await KoTitles.queries(filterState.keyword);
+      if(generation!=_searchGeneration)return;
+      _terms=terms;
+      _term=0;
+    }
     var pagesFetched = 0;
     do {
-      final page = await BangumiApi.bangumiSearch(filterState.keyword,
+      final page = await BangumiApi.bangumiSearch(_terms[_term],
           tags: filterState.tags,
           limit: _searchPageSize,
           offset: _searchOffset,
@@ -112,12 +121,22 @@ abstract class _SearchPageController with Store {
           weekdays: filterState.weekdays);
       // Discard stale responses before mutating the current search.
       if (generation != _searchGeneration) return;
+      if(page==null && _term+1<_terms.length){
+        _term++;
+        _searchOffset=0;
+        continue;
+      }
       if (page == null) {
         break;
       }
       pagesFetched++;
       _searchOffset += page.rawCount;
       hasMoreSearchResults = page.rawCount == _searchPageSize;
+      if(!hasMoreSearchResults && _term+1<_terms.length){
+        _term++;
+        _searchOffset=0;
+        hasMoreSearchResults=true;
+      }
       final existingIds = bangumiList.map((item) => item.id).toSet();
       final newItems =
           page.items.where((item) => existingIds.add(item.id)).toList();
@@ -125,7 +144,7 @@ abstract class _SearchPageController with Store {
         bangumiList.addAll(newItems);
         break;
       }
-    } while (hasMoreSearchResults && pagesFetched < _maxPagesPerSearch);
+    } while (hasMoreSearchResults && pagesFetched < _maxPagesPerSearch + _terms.length - 1);
     isLoading = false;
     isTimeOut =
         bangumiList.isEmpty && (pagesFetched == 0 || !hasMoreSearchResults);

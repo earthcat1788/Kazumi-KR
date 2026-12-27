@@ -90,9 +90,10 @@ private func koreanBridge(_ call: FlutterMethodCall, _ result: @escaping Flutter
                 language = NLLanguageRecognizer.dominantLanguage(for: text) == .traditionalChinese ? "zh-Hant" : "zh-Hans"
             } else { language = NLLanguageRecognizer.dominantLanguage(for: text)?.rawValue ?? "en" }
         }
-        if language == "ko" { result(text); return }
+        let destination = args["target"] ?? "ko"
+        if language == destination { result(text); return }
         let source = Locale.Language(identifier: language)
-        let target = Locale.Language(identifier: "ko")
+        let target = Locale.Language(identifier: destination)
         guard await LanguageAvailability().status(from: source, to: target) == .installed else {
             result(nil); return
         }
