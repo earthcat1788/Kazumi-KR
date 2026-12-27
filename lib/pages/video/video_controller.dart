@@ -1,3 +1,4 @@
+import 'package:kazumi/utils/dandan_credentials.dart';
 import 'package:kazumi/korean/episode_match.dart';
 import 'dart:async';
 import 'package:flutter_modular/flutter_modular.dart';
@@ -571,14 +572,14 @@ abstract class _VideoPageController with Store implements Disposable {
         } else {
           playerController.danmaku.applyUnavailableDanmakuLoad(result);
           if (result.isFailed) {
-            KazumiDialog.showToast(message: '화면 댓글을 불러오지 못했습니다. 직접 검색할 수 있습니다');
+            KazumiDialog.showToast(message: hasDandan?'화면 댓글 연결 실패 · 댓글 제공처에서 직접 검색해 보세요':'Gamer 조회 실패 · DanDanPlay 인증 정보 미등록');
           }
         }
       }
     } catch (e) {
       if (session.isActive && danmakuSession.isActive) {
         playerController.danmaku.finishDanmakuLoad(disableDanmaku: true);
-        KazumiDialog.showToast(message: '화면 댓글을 불러오지 못했습니다. 직접 검색할 수 있습니다');
+        KazumiDialog.showToast(message: hasDandan?'화면 댓글 연결 실패 · 댓글 제공처에서 직접 검색해 보세요':'Gamer 조회 실패 · DanDanPlay 인증 정보 미등록');
       }
       KazumiLogger().w('VideoPageController: failed to load danmaku', error: e);
     }

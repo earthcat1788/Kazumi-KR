@@ -164,7 +164,7 @@ class _DanmakuSourceSheetState extends State<_DanmakuSourceSheet> {
         _loading = false;
         _animes = response.animes;
         _hasMore = response.hasMore;
-        if (response.animes.isEmpty) _error = '작품을 찾을 수 없습니다';
+        if (response.animes.isEmpty) _error = '댓글 제공처에 등록된 작품이 없습니다. 원제나 영문명으로 검색해 보세요.';
       });
     } catch (error) {
       KazumiLogger().w('Danmaku source search failed', error: error);
@@ -201,7 +201,7 @@ class _DanmakuSourceSheetState extends State<_DanmakuSourceSheet> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = '회차 불러오기 실패';
+        _error = anime.animeId<0?'Gamer 회차 목록을 가져오지 못했습니다':'DanDanPlay 회차를 불러오지 못했습니다';
       });
     }
   }

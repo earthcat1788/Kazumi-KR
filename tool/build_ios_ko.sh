@@ -9,6 +9,9 @@ xcodebuild -version
 flutter --version
 bash tool/prepare_font.sh
 flutter pub get
+if [[ -n "${DANDANAPI_APPID:-}" && -n "${DANDANAPI_KEY:-}" ]]; then echo "DanDanPlay configured"; else echo "DanDanPlay missing credentials"; fi
+python3 tool/gamer_index.py
+dart tool/check_gamer.dart
 dart tool/check_korean_metadata.dart
 dart tool/check_subtitle_store.dart
 dart tool/check_subdl.dart

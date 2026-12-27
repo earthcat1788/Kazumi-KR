@@ -1,3 +1,4 @@
+import 'package:kazumi/utils/dandan_credentials.dart';
 import 'subtitle_store.dart';
 import 'tmdb.dart';
 import 'dart:async';
@@ -58,8 +59,10 @@ class Ko {
     try {
       prefs = await SharedPreferences.getInstance();
       key = await bridge.invokeMethod<String>('readKey') ?? '';
-      for(final service in ['gpt','subdl','opensubtitles','subsource']){
+      for(final service in ['gpt','subdl','opensubtitles','subsource','dandanId','dandanSecret']){
         keys[service]=await bridge.invokeMethod<String>('readKey',{'service':service})??'';
+        if(service=='dandanId')personalDandan['id']=keys[service]!;
+        if(service=='dandanSecret')personalDandan['value']=keys[service]!;
       }
     } catch (_) {}
   }

@@ -1,3 +1,4 @@
+import 'package:kazumi/utils/dandan_credentials.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
@@ -94,6 +95,9 @@ class _KoreanSettingsState extends State<KoreanSettings>{
         SwitchListTile(title:const Text('외부 한글 자막 자동 검색'),value:Ko.prefs?.getBool('ko.autoSearch')??false,
           subtitle:const Text('재생할 때 작품명과 회차를 곰랩 및 키를 등록한 사이트에 전송합니다. 한글 자막이 없으면 영어 자막을 검색합니다. 한 건만 정확히 일치하면 자동 적용하고 여러 건이면 목록을 보여 줍니다.'),
           onChanged:(v)=>Ko.change('autoSearch',v)),
+        const ListTile(title:Text('화면 댓글 · DanDanPlay / Gamer'),subtitle:Text('DanDanPlay 앱 인증 정보가 없으면 Gamer에서 회차별 댓글을 조회합니다. 작품 목록은 bangumi-data를 가공했습니다 (CC BY 4.0).')),
+        const ServiceKey('dandanId','DanDanPlay App ID'),
+        const ServiceKey('dandanSecret','DanDanPlay App Secret'),
         const ServiceKey('subdl','SubDL'),
         const ServiceKey('opensubtitles','OpenSubtitles'),
         const ServiceKey('subsource','SubSource'),
@@ -133,6 +137,8 @@ class _KeyState extends State<ServiceKey>{
       saved=await Ko.bridge.invokeMethod<bool>('saveKey',{'service':service,'key':value})??false;
     }catch(_){}
     Ko.keys[service]=value;
+    if(service=='dandanId')personalDandan['id']=value;
+    if(service=='dandanSecret')personalDandan['value']=value;
     Ko.refresh();
     if(mounted)setState((){
       input.clear();
