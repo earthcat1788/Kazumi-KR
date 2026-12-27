@@ -5,7 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:kazumi/bean/settings/settings_detail_scaffold.dart';
 import 'ko.dart';
 
-const languages={'zh-Hans':'중국어 간체','zh-Hant':'중국어 번체','ja':'일본어','en':'영어'};
+const languages={'zh-Hans':'중국어 간체','zh-Hant':'중국어 번체','ja':'일본어','en':'영어','ar':'아랍어'};
 class KoreanSettings extends StatefulWidget {
   const KoreanSettings({super.key});
   @override

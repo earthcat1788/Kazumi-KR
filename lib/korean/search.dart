@@ -6,6 +6,30 @@ class _Finder {
   final BangumiItem item;
   final int episode;
   final bool english;
+  bool arabic=false;
+  String? mobilePage;
+  static const kurumiPage='https://subdl.com/s/info/pMllhTioKA/fx-fighter-kurumi-chan';
+  bool get kurumi=>titles.map(Ko.normalize).any({'fx戦士くるみちゃん','fxfighterkurumichan','fxsenshikurumichan','fx전사쿠루미'}.contains);
+  Future<void> loadPage(Uri page)async{
+    mobilePage=page.toString();
+    record('SubDL 웹',page.path);
+    final result=mobileFiles(utf8.decode(await bytes(mobilePage!)),season,episode);
+    final language={'ar':'아랍어','ko':'한국어','en':'영어'}[result.lang]!;
+    for(final file in result.files){
+      add('web.${file.label}',(site:'SubDL 웹 · $language',name:file.label,exact:false,fetch:()=>bytes(file.url)));
+    }
+    if(result.files.isEmpty)notes.add('SubDL 웹 · ${episode}화 개별 파일 없음');
+  }
+  Future<void> expandSearch()async{
+    final key=Ko.keys['subdl']??'';
+    await Future.wait([
+      if(kurumi&&season==1)guard('SubDL 웹',()=>loadPage(Uri.parse(kurumiPage))),
+      if(key.isNotEmpty)guard('SubDL 추가 검색',()async{
+        final q=tmdb!=null?'':en.isEmpty?title:en;
+        await subdl(key,q,wide:true);
+      }),
+    ]);
+  }
   _Finder(this.item,this.episode,{this.english=false});
   String en='';
   String get lang=>english?'en':'ko';
@@ -16,7 +40,7 @@ class _Finder {
   final ids=<String>{};
   void add(String id,_Hit h){
     if(closed||!ids.add(id))return;
-    if(!movie&&h.site!='SubDL'){
+    if(!movie&&!h.site.startsWith('SubDL')){
       final sn=seasonOf(h.name),ep=episodeOf(h.name);
       if((sn!=null&&sn!=season)||(ep!=null&&ep!=episode))return;
     }
@@ -93,6 +117,7 @@ class _Finder {
         })
         else Future.sync((){notes.add('${e.key} 키 미등록');}),
     ]);
+    if(english&&!movie&&(kurumi||!hits.any((h)=>h.exact)))await expandSearch();
     closed=true;
     hits.sort((a,b)=>(b.exact?1:0)-(a.exact?1:0));
   }
@@ -100,7 +125,7 @@ class _Finder {
     try{await fn().timeout(const Duration(seconds:22));}
     on DioException catch(e){
       final status=e.response?.statusCode;
-      notes.add('$site · ${status==401?'인증 실패(401) · API 키 확인':status==429?'요청 한도 초과':status??"네트워크 오류"}');
+      notes.add('$site · ${status==401?'인증 실패(401) · API 키 확인':status==403?'접근 거부(403) · API 권한 확인':status==429?'요청 한도 초과':status??"네트워크 오류"}');
     }
     catch(_){notes.add('$site · 응답 확인 실패');}
   }
@@ -143,19 +168,22 @@ class _Finder {
       add('gom.$id',(site:'곰랩',name:name,exact:match(name),fetch:()=>bytes('https://www.gomlab.com/subtitle-download?intseq=$id')));
     }
   }
-  Future<void> subdl(String key,String q)async{
+  Future<void> subdl(String key,String q,{bool wide=false})async{
     final primary=q.isEmpty||tmdb==null&&q==(en.isEmpty?title:en);
-    for(final bySeason in [false,if(primary&&!movie)true]){
+    for(final bySeason in [if(!wide)false,if(primary&&!movie||wide)true]){
       for(int page=1;page<=3&&!closed;page++){
         final before=ids.length;
-        record('SubDL','${q.isEmpty?"TMDB $tmdb":q} · ${movie?"영화":bySeason?"시즌 $season":code} · $page쪽');
+        record(wide?'SubDL 전체 시즌 · EN/AR':'SubDL','${q.isEmpty?"TMDB $tmdb":q} · ${movie?"영화":bySeason?"시즌 $season":code} · $page쪽');
         final r=await dio.get('https://api.subdl.com/api/v1/subtitles',queryParameters:{
-          'api_key':key,'languages':lang.toUpperCase(),'type':movie?'movie':'tv',
+          'api_key':key,'languages':wide?'EN,AR':lang.toUpperCase(),'type':movie?'movie':'tv',
           'unpack':1,'releases':1,'subs_per_page':30,'page':page,
           if(q.isEmpty)'tmdb_id':tmdb else 'film_name':q,
-          if(!movie)'season_number':season,if(!movie&&!bySeason)'episode_number':episode});
+          if(!movie&&!wide)'season_number':season,if(!movie&&!bySeason)'episode_number':episode});
         final data=r.data;
-        if(data is! Map||data['status']==false||data['subtitles'] is! List)break;
+        if(data is! Map||data['status']==false||data['subtitles'] is! List){
+          notes.add('SubDL · 검색 응답 오류');
+          break;
+        }
         final works=data['results'];
         final work=works is List&&works.isNotEmpty&&works.first is Map?works.first as Map:null;
         final returned=work?['tmdb_id']?.toString();
@@ -167,12 +195,15 @@ class _Finder {
         }
         final rows=data['subtitles'] as List;
         for(final row in rows.whereType<Map>()){
-          for(final file in subFiles(row,season,episode,lang,movie:movie)){
-            final exact=file.exact&&(verified||match(file.name));
-            final name=file.exact&&!movie?'$code · ${file.name}':file.name;
-            add('dl.${file.path}',(site:'SubDL',name:name,exact:exact,fetch:()=>bytes('https://dl.subdl.com${file.path}')));
+          for(final language in wide?['en','ar']:[lang]){
+            for(final file in subFiles(row,season,episode,language,movie:movie,requireLanguage:wide)){
+              final exact=file.exact&&(verified||match(file.name))&&!wide;
+              final name=file.exact&&!movie?'$code · ${file.name}':file.name;
+              add('dl.${file.path.split("?").first}',(site:language=='ar'?'SubDL · 아랍어':'SubDL',name:name,exact:exact,fetch:()=>bytes('https://dl.subdl.com${file.path}')));
+            }
           }
         }
+        record('SubDL 응답','${rows.length}묶음 · 누적 후보 ${hits.where((h)=>h.site.startsWith("SubDL")).length}개');
         if(rows.length<30||page>1&&ids.length==before)break;
       }
     }
@@ -207,7 +238,7 @@ class _Finder {
       if(!movie&&features is Map){
         final ep=int.tryParse('${features["episode_number"]}');
         final sn=int.tryParse('${features["season_number"]}');
-        if(ep!=null&&ep!=episode||sn!=null&&sn!=season)continue;
+        if(ep!=null&&ep!=episode||sn!=null&&sn!=0&&sn!=season)continue;
       }
       for(final f in a['files']??[]){
         final name=(f['file_name']??a['release']??code).toString();
@@ -243,7 +274,7 @@ class _Finder {
         entries.removeWhere((f){
           final name=f.name.split('/').last;
           final ep=episodeOf(name),sn=seasonOf(f.name);
-          return (ep!=null&&ep!=episode)||(sn!=null&&sn!=season);
+          return (ep!=null&&ep!=episode)||(sn!=null&&sn!=0&&sn!=season);
         });
         if(entries.any((f)=>episodeOf(f.name.split('/').last)==episode)){
           entries.removeWhere((f)=>episodeOf(f.name.split('/').last)!=episode);
@@ -260,10 +291,11 @@ class _Finder {
     return showModalBottomSheet<int>(context:context,isScrollControlled:true,useSafeArea:true,builder:(ctx)=>SafeArea(child:ConstrainedBox(
       constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(ctx).height*.78),child:ListView(shrinkWrap:true,children:[
         ListTile(title:Text(header),subtitle:Text('$phrase · $code')),
-        if(names.isEmpty)const ListTile(title:Text('검색된 한국어·영어 자막이 없습니다')),
+        if(names.isEmpty)const ListTile(title:Text('이 회차와 일치하는 자막을 찾지 못했습니다')),
         for(int i=0;i<names.length;i++)ListTile(leading:const Icon(Icons.subtitles_outlined),title:Text(names[i]),onTap:()=>Navigator.pop(ctx,i)),
         if(messages.isNotEmpty)Padding(padding:const EdgeInsets.all(16),child:Text(messages.join(' · '))),
         if(links)...[
+          if(mobilePage!=null)ListTile(title:const Text('SubDL 원본 페이지 열기'),onTap:()=>launchUrl(Uri.parse(mobilePage!),mode:LaunchMode.externalApplication)),
           if(!english)ListTile(title:const Text('맞는 파일이 없어요 · 영어 자막 검색'),onTap:()=>Navigator.pop(ctx,-5)),
           ListTile(title:const Text('씨네스트 자막 자료실에서 검색'),subtitle:const Text('브라우저에서 확인 후 자막 파일 열기'),onTap:()=>launchUrl(Uri.https('cineaste.co.kr','/bbs/board.php',{'bo_table':'psd_caption','sfl':'wr_subject','stx':ko}),mode:LaunchMode.externalApplication)),
           for(final site in ['cineaste.co.kr','gomlab.com','subdl.com','opensubtitles.org','subsource.net'])
@@ -319,10 +351,15 @@ Future<void> searchExternal(BuildContext context,Player p,BangumiItem item,int e
     String name='저장한 한글 자막';
     if(auto){
       final original=LocalKo.box?.get('en.${finder.cache}');
+      final arabic=LocalKo.box?.get('ar.${finder.cache}');
       final preferred=LocalKo.box?.get('preferred.${finder.cache}');
-      if(original!=null&&preferred!=null&&preferred.endsWith('.${LocalKo.hash(original)}')){
+      if(preferred!=null&&[original,arabic].whereType<String>().any((body)=>preferred.endsWith('.${LocalKo.hash(body)}'))){
         text=LocalKo.box?.get('caption.$preferred')??text;
       }
+    }
+    if(text==null&&auto&&trusted=='ar'){
+      final body=LocalKo.box?.get('ar.${finder.cache}');
+      if(body!=null){await _otherCaption(context,p,finder,body,'ar',active,tell);return;}
     }
     if(text==null){
       if(!auto)tell('${ep}화 한글 자막 검색 중 · 사용 가능한 원제·한글명·영문명과 작품 ID 활용');
@@ -347,7 +384,7 @@ Future<void> searchExternal(BuildContext context,Player p,BangumiItem item,int e
       if(text==null){
       final list=finder.hits;
       if(auto&&list.isEmpty){tell('자동 검색 결과 없음 · 한국어 자막 메뉴에서 직접 검색하세요.');return;}
-      final index=auto&&list.length==1&&list.first.exact?0:await finder.pick(context,'${finder.label} 자막 선택',[
+      final index=auto&&list.length==1&&list.first.exact?0:await finder.pick(context,list.any((h)=>h.site.endsWith('아랍어'))?'외국어 자막 선택':'${finder.label} 자막 선택',[
         for(final hit in list)'${hit.site} · ${hit.name}${hit.exact?"":" (회차 확인)"}'
       ],finder.notes,links:true);
       if(index==null||!active())return;
@@ -357,6 +394,7 @@ Future<void> searchExternal(BuildContext context,Player p,BangumiItem item,int e
       }
       final hit=list[index];
       name=hit.site;
+      finder.arabic=name.endsWith('아랍어');
       tell('자막 받는 중 · $name');
       text=await finder.download(context,hit);
       }
@@ -364,6 +402,10 @@ Future<void> searchExternal(BuildContext context,Player p,BangumiItem item,int e
       }
     }
     if(text==null||!active())return;
+    if(finder.arabic){
+      await _otherCaption(context,p,finder,text,'ar',active,tell);
+      return;
+    }
     if(finder.english||name!='저장한 한글 자막'){
       LocalKo.put(finder.storage,text);
       LocalKo.put('checked.${finder.cache}',finder.lang);

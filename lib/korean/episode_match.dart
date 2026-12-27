@@ -20,7 +20,7 @@ int? seasonOf(String text){
 }
 
 typedef SubFile=({String path,String name,bool exact});
-List<SubFile> subFiles(Map row,int season,int episode,String lang,{bool movie=false}){
+List<SubFile> subFiles(Map row,int season,int episode,String lang,{bool movie=false,bool requireLanguage=false}){
   int? numOf(dynamic value)=>int.tryParse('$value');
   final out=<SubFile>[];
   final files=row['unpack_files'];
@@ -33,23 +33,28 @@ List<SubFile> subFiles(Map row,int season,int episode,String lang,{bool movie=fa
     if(file is! Map)continue;
     final path=file['url']?.toString()??'';
     if(!path.startsWith('/subtitle/')||path.contains('..'))continue;
-    final language=(file['language']??'').toString().toLowerCase();
-    if(language.isNotEmpty&&!(lang=='en'?['en','eng','english']:['ko','kor','korean','한국어']).contains(language))continue;
+    final language=(file['language']??row['language']??row['lang']??'').toString().toLowerCase();
+    if(language.isEmpty&&requireLanguage)continue;
+    if(language.isNotEmpty&&!(lang=='ar'?['ar','ara','arabic','العربية']:lang=='en'?['en','eng','english']:['ko','kor','korean','한국어']).contains(language))continue;
     final fileName=(file['name']??'').toString();
+    if(RegExp(r'\.(txt|nfo|url|exe|jpg|png)$',caseSensitive:false).hasMatch(fileName))continue;
     final release=(file['release_name']??'').toString();
     final label={if(children)parent,release,if(children||release.isEmpty)fileName}..remove('');
     var exact=movie;
     if(!movie){
       final seasons=[numOf(file['season']),numOf(row['season']),seasonOf(fileName),seasonOf(release),seasonOf(parent)];
-      if(seasons.any((s)=>s!=null&&s!=season))continue;
+      final uncertain=seasons.contains(0)&&season!=0;
+      if(seasons.any((s)=>s!=null&&s!=season&&s!=0))continue;
+      if(uncertain)label.add('S00 · 시즌 확인');
       if(!children&&(range||pack)){
         if(range&&(episode<first||episode>last))continue;
         label.add('시즌 묶음');
       }else{
-        final numbers=[numOf(file['episode']),episodeOf(fileName),episodeOf(release),if(!children)first,if(!children)last].whereType<int>().where((n)=>n>0);
+        final numbers=[numOf(file['episode']),episodeOf(fileName),if(!children||release!=parent)episodeOf(release),if(!children)first,if(!children)last].whereType<int>().where((n)=>n>0);
         if(numbers.any((n)=>n!=episode))continue;
-        exact=numbers.isNotEmpty;
-        if(children&&!exact)continue;
+        if(children&&numbers.isEmpty)continue;
+        if(uncertain&&numbers.isEmpty)continue;
+        exact=numbers.isNotEmpty&&!uncertain;
       }
     }
     out.add((path:path,name:label.isEmpty?path:label.join(' · '),exact:exact));

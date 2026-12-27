@@ -1,3 +1,4 @@
+import 'subdl_page.dart';
 import 'subtitle_store.dart';
 import 'episode_match.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
@@ -15,6 +16,7 @@ import 'package:dio/dio.dart';
 import 'package:archive/archive.dart' show ZipDecoder;
 import 'package:url_launcher/url_launcher.dart';
 part 'search.dart';
+part 'mobile_import.dart';
 part 'export.dart';
 part 'sync.dart';
 part 'imported.dart';
@@ -25,6 +27,7 @@ String sourceCode(SubtitleTrack t){
   final lang=(t.language??'').toLowerCase().split(RegExp('[-_]')).first;
   if(['ko','kor'].contains(lang)||RegExp('한국어|한글|korean',caseSensitive:false).hasMatch(t.title??''))return 'ko';
   if(['ja','jpn'].contains(lang))return 'ja';
+  if(['ar','ara'].contains(lang))return 'ar';
   if(['en','eng'].contains(lang))return 'en';
   if(['zh','zho','chi'].contains(lang))return (t.language??'').contains('Hant')?'zh-Hant':'zh-Hans';
   return '';
@@ -49,6 +52,7 @@ Future<void> showKoreanSubtitles(BuildContext context,Player? p,BangumiItem work
   if(!context.mounted)return;
   if(imported!=null)saved.insert(0,(label:'직접 추가 · ${imported.title}',suffix:'local',body:imported.text));
   final english=LocalKo.box?.get('en.${finder.cache}');
+  final arabic=LocalKo.box?.get('ar.${finder.cache}');
   final report=LocalKo.box?.get('report.${finder.cache}');
   final selection=await showModalBottomSheet<int>(context:context,useSafeArea:true,isScrollControlled:true,
     builder:(ctx)=>SafeArea(child:ConstrainedBox(constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(ctx).height*.82),
@@ -57,6 +61,10 @@ Future<void> showKoreanSubtitles(BuildContext context,Player? p,BangumiItem work
         ListTile(leading:const Icon(Icons.timer_outlined),title:const Text('자막 싱크 조절'),
           subtitle:Text('${_syncLabel(_syncValue(_syncKey(work,episode)))} · 회차별 자동 저장'),onTap:()=>Navigator.pop(ctx,-7)),
         ListTile(leading:const Icon(Icons.travel_explore),title:const Text('외부 한글 자막 검색'),subtitle:Text('${work.name} · ${episode}화'),onTap:()=>Navigator.pop(ctx,-4)),
+        ListTile(leading:const Icon(Icons.link),title:const Text('SubDL 링크 붙여넣기'),
+          subtitle:Text('자막 상세 페이지에서 ${episode}화 선택 · 한국어, 영어, 아랍어'),onTap:()=>Navigator.pop(ctx,-10)),
+        if(arabic!=null)ListTile(leading:const Icon(Icons.translate),title:const Text('아랍어 자막 전체 번역'),
+          subtitle:const Text('ChatGPT 또는 GPT API'),onTap:()=>Navigator.pop(ctx,-11)),
         ListTile(leading:const Icon(Icons.translate),title:const Text('영어 자막 전체 번역'),
           subtitle:Text(english==null?'영어 자막을 먼저 다운로드하세요':'ChatGPT로 번역 · 번역 파일 적용 · GPT API'),
           enabled:english!=null,onTap:()=>Navigator.pop(ctx,-6)),
@@ -85,6 +93,8 @@ Future<void> showKoreanSubtitles(BuildContext context,Player? p,BangumiItem work
   if(selection==null||!context.mounted)return;
   final messenger=ScaffoldMessenger.maybeOf(context);
   try{
+    if(selection==-10){await _openPage(context,p,finder);return;}
+    if(selection==-11&&arabic!=null){await _quickTranslate(context,p,finder,arabic);return;}
     if(selection==-9&&imported!=null){
       final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
         title:Text('${episode}화에 저장한 자막을 삭제할까요?'),

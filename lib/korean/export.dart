@@ -11,15 +11,18 @@ typedef _Export=({String label,String suffix,String body});
 List<_Export> _savedCaptions(_Finder finder){
   final box=LocalKo.box;
   final ko=box?.get(finder.cache);
-  final en=box?.get('en.${finder.cache}');
+
   final files=<_Export>[];
   if(ko!=null)files.add((label:'한국어',suffix:'ko',body:ko));
-  if(en!=null){
-    files.add((label:'영어 원본',suffix:'en',body:en));
+  for(final lang in ['en','ar']){
+    final en=box?.get('$lang.${finder.cache}');
+    if(en==null)continue;
+    final label=lang=='ar'?'아랍어':'영어';
+    files.add((label:'$label 원본',suffix:lang,body:en));
     final hash=LocalKo.hash(en);
     for(final entry in {'gpt':'GPT API','manual':'ChatGPT'}.entries){
       final translated=box?.get('caption.${entry.key}.$hash');
-      if(translated!=null)files.add((label:'한국어 · ${entry.value} 번역',suffix:'${entry.key}.ko',body:translated));
+      if(translated!=null)files.add((label:'한국어 · $label ${entry.value} 번역',suffix:'$lang.${entry.key}.ko',body:translated));
     }
   }
   return files;
