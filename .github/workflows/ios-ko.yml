@@ -34,3 +34,10 @@ jobs:
           name: Kazumi-2.5.1-KO
           path: build/Kazumi_2.5.1_KO_unsigned.ipa
           if-no-files-found: error
+  comments:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check public comment metadata
+        run: python3 tool/check_comment_sources.py
