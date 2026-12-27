@@ -14,6 +14,7 @@ import 'package:archive/archive.dart' show ZipDecoder;
 import 'package:url_launcher/url_launcher.dart';
 part 'search.dart';
 part 'export.dart';
+part 'sync.dart';
 part 'quick_translation.dart';
 part 'caption_translation.dart';
 
@@ -46,6 +47,8 @@ Future<void> showKoreanSubtitles(BuildContext context,Player? p,BangumiItem work
     builder:(ctx)=>SafeArea(child:ConstrainedBox(constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(ctx).height*.82),
       child:ListView(shrinkWrap:true,children:[
         const ListTile(title:Text('한국어 자막',style:TextStyle(fontWeight:FontWeight.bold))),
+        ListTile(leading:const Icon(Icons.timer_outlined),title:const Text('자막 싱크 조절'),
+          subtitle:Text('${_syncLabel(_syncValue(_syncKey(work,episode)))} · 회차별 자동 저장'),onTap:()=>Navigator.pop(ctx,-7)),
         ListTile(leading:const Icon(Icons.travel_explore),title:const Text('외부 한글 자막 검색'),subtitle:Text('${work.name} · ${episode}화'),onTap:()=>Navigator.pop(ctx,-4)),
         ListTile(leading:const Icon(Icons.translate),title:const Text('영어 자막 전체 번역'),
           subtitle:Text(english==null?'영어 자막을 먼저 다운로드하세요':'ChatGPT로 번역 · 번역 파일 적용 · GPT API'),
@@ -70,6 +73,7 @@ Future<void> showKoreanSubtitles(BuildContext context,Player? p,BangumiItem work
   if(selection==null||!context.mounted)return;
   final messenger=ScaffoldMessenger.maybeOf(context);
   try{
+    if(selection==-7){await showSubtitleSync(context,p,work,episode);return;}
     if(selection==-6&&english!=null){await _quickTranslate(context,p,finder,english);return;}
     if(selection==-5){await _exportCaption(context,finder,saved);return;}
     if(selection==-4){
@@ -117,6 +121,7 @@ class _CaptionState extends State<KoreanCaptions>{
     sub=widget.player.stream.tracks.listen((_)=>choose());
     WidgetsBinding.instance.addPostFrameCallback((_){
       if(!mounted)return;
+      _restoreDelay(widget.player,widget.work,widget.episode);
       choose();
       final mode=modeOf(widget.player);
       final id='${widget.work.id}.${widget.episode}';
