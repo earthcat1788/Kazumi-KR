@@ -1,3 +1,5 @@
+import 'dart:io';
+import 'package:kazumi/korean/ko.dart';
 import 'dart:ui' as ui;
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -62,14 +64,16 @@ class _InfoActionsMenuState extends State<InfoActionsMenu> {
     final imageUrl = ['large', 'common', 'medium', 'small', 'grid']
         .map((size) => item.images[size]?.trim() ?? '')
         .firstWhere((url) => url.isNotEmpty, orElse: () => '');
-    if (imageUrl.isEmpty) {
+    final poster=await LocalKo.poster(item);
+    if(!mounted)return;
+    if (imageUrl.isEmpty && poster==null) {
       _notify('표지 없음');
       return;
     }
     final fileName = _coverFileName(_title, item.id);
     setState(() => _savingCover = true);
     try {
-      final bytes = await _loadCoverPng(imageUrl);
+      final bytes = await _loadCoverPng(imageUrl,poster);
       if (!mounted) return;
 
       if (isDesktop()) {
@@ -139,8 +143,8 @@ String _coverFileName(String title, int subjectId) {
   return '${safeTitle.isEmpty ? '표지' : safeTitle}-$subjectId.png';
 }
 
-Future<Uint8List> _loadCoverPng(String imageUrl) async {
-  final file = await CachedNetworkImageProvider.defaultCacheManager
+Future<Uint8List> _loadCoverPng(String imageUrl,File? poster) async {
+  final file = poster??await CachedNetworkImageProvider.defaultCacheManager
       .getSingleFile(imageUrl)
       .timeout(const Duration(seconds: 30));
   final codec = await ui.instantiateImageCodec(await file.readAsBytes());

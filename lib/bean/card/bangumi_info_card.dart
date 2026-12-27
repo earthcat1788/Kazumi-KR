@@ -55,7 +55,7 @@ class BangumiInfoCardV extends StatelessWidget {
                         flightShuttleBuilder:
                             NetworkImgLayer.heroFlightShuttleBuilder,
                         tag: bangumiItem.id,
-                        child: NetworkImgLayer(
+                        child: NetworkImgLayer(work:bangumiItem,
                           src: bangumiItem.images['large'] ?? '',
                           width: maxWidth,
                           height: maxHeight,
@@ -153,7 +153,7 @@ class BangumiInfoCardV extends StatelessWidget {
                                     ),
                                   SizedBox(height: 8),
                                   Text(
-                                    'Bangumi Ranked:',
+                                    'Bangumi 순위',
                                   ),
                                   Text(
                                     showRating

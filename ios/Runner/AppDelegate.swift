@@ -29,11 +29,16 @@ private struct PrepareKorean: View {
 }
 
 private func koreanBridge(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
+    if call.method == "decodeSubtitle", let buf = call.arguments as? FlutterStandardTypedData {
+        let cp949 = String.Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding(0x0422))
+        result(String(data: buf.data, encoding: cp949))
+        return
+    }
     let args = call.arguments as? [String: String] ?? [:]
     if call.method == "readKey" || call.method == "saveKey" {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: "KazumiKR.tmdb",
+            kSecAttrService as String: "KazumiKR." + (args["service"] ?? "tmdb"),
             kSecAttrAccount as String: "read"
         ]
         if call.method == "readKey" {

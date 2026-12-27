@@ -1,5 +1,6 @@
 import 'package:kazumi/korean/subtitles.dart';
 import 'package:flutter/material.dart';
+import 'package:kazumi/modules/bangumi/bangumi_item.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:kazumi/pages/player/player_controller.dart';
@@ -7,10 +8,12 @@ import 'package:kazumi/pages/player/player_controller.dart';
 class PlayerItemSurface extends StatefulWidget {
   const PlayerItemSurface({
     super.key,
-    required this.playerController,
+    required this.playerController,required this.work,required this.episode,
   });
 
   final PlayerController playerController;
+  final BangumiItem work;
+  final int episode;
 
   @override
   State<PlayerItemSurface> createState() => _PlayerItemSurfaceState();
@@ -40,7 +43,7 @@ class _PlayerItemSurfaceState extends State<PlayerItemSurface> {
         pauseUponEnteringBackgroundMode: false,
         fit: aspectRatioMode.fit,
         subtitleViewConfiguration: const SubtitleViewConfiguration(visible:false),
-      ),key:ObjectKey(player));
+      ),work:widget.work,episode:widget.episode,key:ValueKey((player,widget.work.id,widget.episode)));
 
       final frameAspectRatio = aspectRatioMode.frameAspectRatio;
       if (frameAspectRatio == null) {

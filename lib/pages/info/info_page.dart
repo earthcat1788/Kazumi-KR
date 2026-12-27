@@ -416,7 +416,7 @@ class _InfoPageState extends State<InfoPage>
                           Positioned.fill(
                             bottom: kTextTabBarHeight,
                             child: IgnorePointer(
-                              child: _InfoHeaderBackground(
+                              child: _InfoHeaderBackground(work:infoController.bangumiItem,
                                 imageUrl: infoController
                                         .bangumiItem.images['large'] ??
                                     '',
@@ -497,7 +497,8 @@ class _InfoPageState extends State<InfoPage>
 }
 
 class _InfoHeaderBackground extends StatelessWidget {
-  const _InfoHeaderBackground({
+  final BangumiItem work;
+  const _InfoHeaderBackground({required this.work,
     required this.imageUrl,
   });
 
@@ -559,7 +560,7 @@ class _InfoHeaderBackground extends StatelessWidget {
                             sigmaX: _blurSigma * _downsample,
                             sigmaY: _blurSigma * _downsample,
                           ),
-                          child: NetworkImgLayer(
+                          child: NetworkImgLayer(work:work,
                             src: imageUrl,
                             width: rasterWidth,
                             height: rasterHeight,

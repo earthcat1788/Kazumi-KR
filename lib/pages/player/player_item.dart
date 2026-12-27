@@ -1097,12 +1097,12 @@ class _PlayerItemState extends State<PlayerItem>
       return;
     }
 
-    final useKorean=Ko.enabled('comments');
+    final useKorean=Ko.enabled('comments') && Ko.engine!='manual' && (Ko.engine!='gpt'||Ko.prefs?.getBool('ko.gptLive')==true);
     if(useKorean && _warmSecond!=position.inSeconds){
       _warmSecond=position.inSeconds;
       for(final d in playerController.danmaku.danmakusPlayedBetween(position,position+const Duration(seconds:6)).take(60)){
         if(_isDanmakuSourceEnabled(d)&&!myController.isDanmakuBlocked(d.message)) {
-          unawaited(Ko.translate(d.message));
+          unawaited(Ko.translate(d.message,comment:true));
         }
       }
     }
@@ -1378,6 +1378,7 @@ class _PlayerItemState extends State<PlayerItem>
                     Center(
                       key: _videoSurfaceKey,
                       child: PlayerItemSurface(
+                        work: videoPageController.bangumiItem, episode:videoPageController.playbackEpisode.episode,
                         playerController: playerController,
                       ),
                     ),

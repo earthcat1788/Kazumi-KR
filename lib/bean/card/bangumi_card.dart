@@ -28,7 +28,7 @@ class BangumiCardV extends StatelessWidget {
                   transitionOnUserGestures: true,
                   flightShuttleBuilder: NetworkImgLayer.heroFlightShuttleBuilder,
                   tag: bangumiItem.id,
-                  child: NetworkImgLayer(
+                  child: NetworkImgLayer(work:bangumiItem,
                     src: bangumiItem.images['large'] ?? '',
                     width: constraints.maxWidth,
                     height: constraints.maxHeight,

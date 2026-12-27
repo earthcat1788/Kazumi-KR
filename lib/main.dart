@@ -50,6 +50,7 @@ void main() async {
     final hivePath = '${(await getApplicationSupportDirectory()).path}/hive';
     await Hive.initFlutter(hivePath);
     await GStorage.init();
+    await LocalKo.open();
   } catch (e) {
     debugPrint('Storage initialization failed: $e');
 

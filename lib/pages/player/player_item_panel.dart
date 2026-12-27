@@ -907,7 +907,7 @@ class _PlayerItemPanelState extends State<PlayerItemPanel> {
                     onPressed: widget.showDanmakuSwitch,
                     label: '화면 댓글 변경',
                   ),
-                  KazumiMenuItem(label:'한국어 자막',onPressed:()=>showKoreanSubtitles(this.context,playerController.playback.mediaPlayer)),
+                  KazumiMenuItem(label:'한국어 자막',onPressed:()=>showKoreanSubtitles(this.context,playerController.playback.mediaPlayer,videoPageController.bangumiItem,videoPageController.playbackEpisode.episode)),
                   if (compact) _danmakuSettingsMenuItem,
                   KazumiMenuItem(
                     onPressed: widget.showVideoInfo,

@@ -5,6 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:media_kit/media_kit.dart';
 import 'ko.dart';
+import 'dart:typed_data';
+import 'package:kazumi/modules/bangumi/bangumi_item.dart';
+import 'package:html/parser.dart' as html;
+import 'package:dio/dio.dart';
+import 'package:archive/archive.dart' show ZipDecoder;
+import 'package:url_launcher/url_launcher.dart';
+part 'search.dart';
 
 String sourceCode(SubtitleTrack t){
   final lang=(t.language??'').toLowerCase().split(RegExp('[-_]')).first;
@@ -16,13 +23,14 @@ String sourceCode(SubtitleTrack t){
 }
 class CaptionMode extends ValueNotifier<bool>{
   CaptionMode():super(false);
-  bool manual=false;
+  bool manual=false,searching=false;
+  String? attempted;
 }
 final _modes=Expando<CaptionMode>();
 CaptionMode modeOf(Player p)=>_modes[p]??=CaptionMode();
 List<SubtitleTrack> choices(Player p)=>p.state.tracks.subtitle.where((t)=>!['no','auto'].contains(t.id)).toList();
 
-Future<void> showKoreanSubtitles(BuildContext context,Player? p)async{
+Future<void> showKoreanSubtitles(BuildContext context,Player? p,BangumiItem work,int episode)async{
   if(p==null)return;
   final mode=modeOf(p);
   final tracks=choices(p);
@@ -30,10 +38,11 @@ Future<void> showKoreanSubtitles(BuildContext context,Player? p)async{
     builder:(ctx)=>SafeArea(child:ConstrainedBox(constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(ctx).height*.82),
       child:ListView(shrinkWrap:true,children:[
         const ListTile(title:Text('한국어 자막',style:TextStyle(fontWeight:FontWeight.bold))),
+        ListTile(leading:const Icon(Icons.travel_explore),title:const Text('외부 한글 자막 검색'),subtitle:Text('${work.name} · ${episode}화'),onTap:()=>Navigator.pop(ctx,-4)),
         SwitchListTile(title:const Text('현재 자막을 한국어로 번역'),value:mode.value,
           subtitle:const Text('텍스트 자막만 지원 · 설정에서 원본 언어를 준비하세요.'),
           onChanged:(_)=>Navigator.pop(ctx,-3)),
-        ListTile(leading:const Icon(Icons.folder_open),title:const Text('자막 파일 열기'),subtitle:const Text('UTF-8 · SRT, VTT, ASS, SSA'),onTap:()=>Navigator.pop(ctx,-2)),
+        ListTile(leading:const Icon(Icons.folder_open),title:const Text('자막 파일 열기'),subtitle:const Text('SRT, SMI, VTT, ASS, SSA · UTF-8 또는 CP949'),onTap:()=>Navigator.pop(ctx,-2)),
         ListTile(title:const Text('자막 끄기'),onTap:()=>Navigator.pop(ctx,-1)),
         if(tracks.isEmpty)const ListTile(title:Text('선택 가능한 자막 트랙이 없습니다'),subtitle:Text('영상에 합쳐진 글자는 제거할 수 없습니다. 외부 한글 자막을 열어 보세요.')),
         for(int i=0;i<tracks.length;i++) ListTile(
@@ -45,12 +54,16 @@ Future<void> showKoreanSubtitles(BuildContext context,Player? p)async{
   if(selection==null||!context.mounted)return;
   final messenger=ScaffoldMessenger.maybeOf(context);
   try{
+    if(selection==-4){
+      await searchExternal(context,p,work,episode);
+      return;
+    }
     if(selection==-2){
       final file=await FilePicker.platform.pickFiles(type:FileType.any);
       if(file==null)return;
       final f=file.files.single;
-      if(!['srt','vtt','ass','ssa'].contains(f.extension?.toLowerCase())||f.size>5*1024*1024)throw const FormatException();
-      final data=utf8.decode(f.bytes??await File(f.path!).readAsBytes());
+      if(!['srt','vtt','ass','ssa','smi','sami'].contains(f.extension?.toLowerCase())||f.size>5*1024*1024)throw const FormatException();
+      final data=await decodeCaption(f.bytes??await File(f.path!).readAsBytes());
       if(data.trim().isEmpty||!context.mounted)return;
       await p.setSubtitleTrack(SubtitleTrack.data(data,title:f.name));
       mode.value=false;
@@ -71,7 +84,9 @@ Future<void> showKoreanSubtitles(BuildContext context,Player? p)async{
 class KoreanCaptions extends StatefulWidget{
   final Player player;
   final Widget child;
-  const KoreanCaptions(this.player,this.child,{super.key});
+  final BangumiItem work;
+  final int episode;
+  const KoreanCaptions(this.player,this.child,{super.key,required this.work,required this.episode});
   @override
   State<KoreanCaptions> createState()=>_CaptionState();
 }
@@ -82,7 +97,19 @@ class _CaptionState extends State<KoreanCaptions>{
   void initState(){
     super.initState();
     sub=widget.player.stream.tracks.listen((_)=>choose());
-    WidgetsBinding.instance.addPostFrameCallback((_)=>choose());
+    WidgetsBinding.instance.addPostFrameCallback((_){
+      if(!mounted)return;
+      choose();
+      final mode=modeOf(widget.player);
+      final id='${widget.work.id}.${widget.episode}';
+      if(mode.attempted==id||Ko.prefs?.getBool('ko.autoSearch')!=true)return;
+      Future.delayed(const Duration(milliseconds:1200),(){
+        if(!mounted||mode.manual||mode.attempted==id||Ko.prefs?.getBool('ko.autoSearch')!=true)return;
+        mode.attempted=id;
+        if(choices(widget.player).any((t)=>sourceCode(t)=='ko')&&Ko.enabled('subs'))return;
+        searchExternal(context,widget.player,widget.work,widget.episode,auto:true);
+      });
+    });
   }
   Future<void> choose()async{
     final p=widget.player;

@@ -1,4 +1,5 @@
 import 'package:kazumi/utils/ko_labels.dart';
+import 'package:kazumi/korean/ko.dart';
 import 'package:flutter/material.dart';
 import 'package:kazumi/bean/dialog/adaptive_bottom_sheet.dart';
 import 'package:kazumi/bean/widget/bangumi_avatar.dart';
@@ -19,13 +20,13 @@ class CharacterCard extends StatelessWidget {
       leading: BangumiAvatar(
         imageUrl: characterItem.avator.grid,
       ),
-      title: Text(
-        characterItem.name,
+      title: KoLabel(characterItem.name,(v)=>Text(
+        v,
         overflow: TextOverflow.ellipsis,
         maxLines: 1,
-      ),
+      ),japanese:true),
       subtitle: characterItem.actorList.isNotEmpty
-          ? Text(characterItem.actorList[0].name)
+          ? KoLabel(characterItem.actorList[0].name,(v)=>Text(v),japanese:true)
           : null,
       trailing: Text(koLabel(characterItem.relation)),
       onTap: () {

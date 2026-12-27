@@ -165,7 +165,7 @@ class _InfoTabViewState extends State<InfoTabView> {
                     label: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text('${widget.bangumiItem.tags[index].name} '),
+                        KoLabel(widget.bangumiItem.tags[index].name,(tag)=>Text('$tag ')),
                         Text(
                           '${widget.bangumiItem.tags[index].count}',
                           style: TextStyle(
@@ -565,7 +565,7 @@ class _RelatedBangumiCardH extends StatelessWidget {
 
               return Row(
                 children: [
-                  NetworkImgLayer(
+                  NetworkImgLayer(work:bangumiItem,
                     src: bangumiItem.images['large'] ?? '',
                     width: imageWidth,
                     height: imageHeight,

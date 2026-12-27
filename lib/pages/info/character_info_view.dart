@@ -1,4 +1,5 @@
 import 'package:kazumi/utils/ko_labels.dart';
+import 'package:kazumi/korean/ko.dart';
 import 'package:flutter/material.dart';
 
 import 'package:kazumi/bean/card/network_img_layer.dart';
@@ -71,13 +72,13 @@ class CharacterInfoView extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
               ],
-              SelectableText(
-                name.isEmpty ? '인물' : name,
+              KoLabel(tappedName.isNotEmpty?tappedName:name,(v)=>SelectableText(
+                v.isEmpty ? '인물' : v,
                 style: theme.textTheme.headlineSmall?.copyWith(
                   fontWeight: FontWeight.w700,
                   color: theme.colorScheme.onSurface,
                 ),
-              ),
+              ),japanese:true),
               if (originalName.isNotEmpty && originalName != name) ...[
                 const SizedBox(height: 8),
                 SelectableText(originalName,
@@ -87,7 +88,7 @@ class CharacterInfoView extends StatelessWidget {
               ],
               if (actorNames.isNotEmpty) ...[
                 const SizedBox(height: 20),
-                _buildInfoField(context, '성우', actorNames.join(' / ')),
+                for(final a in actorNames)KoLabel(a,(v)=>_buildInfoField(context,'성우',v),japanese:true),
               ],
             ],
           ),
@@ -155,8 +156,8 @@ class CharacterInfoView extends StatelessWidget {
               const SizedBox(height: 24),
               ContentSection(
                 title: '인물 소개',
-                child: SelectableText(character.summary,
-                    style: theme.textTheme.bodyLarge?.copyWith(height: 1.65)),
+                child: KoLabel(character.summary,(v)=>SelectableText(v,
+                    style: theme.textTheme.bodyLarge?.copyWith(height: 1.65))),
               ),
             ],
             if (moreFields.isNotEmpty) ...[

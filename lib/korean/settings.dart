@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -43,6 +44,26 @@ class _KoreanSettingsState extends State<KoreanSettings>{
         for(final e in {'metadata':'작품명과 줄거리','comments':'감상평·답글·화면 댓글 번역','subs':'재생 시 한국어 자막 우선'}.entries)
           SwitchListTile(title:Text(e.value),value:Ko.enabled(e.key),onChanged:(v)=>Ko.change(e.key,v)),
         const Divider(),
+        const ListTile(title:Text('댓글 번역 방식'),subtitle:Text('작품 정보와 자막은 계속 기기에서 번역합니다.')),
+        for(final e in {'apple':'Apple 기기 내 번역 · 기본','manual':'ChatGPT 무료 · 직접 번역','gpt':'GPT API · 자동 번역'}.entries)
+          ListTile(leading:Icon(Ko.engine==e.key?Icons.radio_button_checked:Icons.radio_button_unchecked),
+            title:Text(e.value),onTap:()async{
+              if(e.key=='gpt' && Ko.engine!='gpt'){
+                final yes=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('GPT API 자동 번역'),content:const Text('화면에 불러온 감상평과 답글 본문을 OpenAI로 보냅니다. API 비용이 발생합니다. 앱 실행당 최대 100회 요청하며 키가 없거나 실패하면 원문을 표시합니다.'),actions:[
+                  TextButton(onPressed:()=>Navigator.pop(c),child:const Text('취소')),
+                  TextButton(onPressed:()=>Navigator.pop(c,true),child:const Text('사용'))]));
+                if(yes!=true)return;
+              }
+              await Ko.prefs?.setString('ko.engine',e.key);
+              Ko.refresh();
+            }),
+        if(Ko.engine=='manual')const Text('감상평이나 답글에서 복사 후 ChatGPT를 열고 전송하세요. 답변을 복사해 앱에서 붙여넣으면 저장됩니다. 화면 댓글은 원문으로 표시합니다.'),
+        if(Ko.engine=='gpt')...[
+          SwitchListTile(title:const Text('화면 댓글도 GPT로 전송'),subtitle:const Text('재생 중 추가 비용이 발생할 수 있습니다.'),value:Ko.prefs?.getBool('ko.gptLive')??false,onChanged:(v)=>Ko.change('gptLive',v)),
+          ValueListenableBuilder<String>(valueListenable:Ko.apiStatus,builder:(context,v,_)=>Text(v)),
+        ],
+        const ServiceKey('gpt','GPT'),
+        const Divider(),
         const ListTile(title:Text('Apple 기기 내 번역 · iOS 26 이상'),subtitle:Text('번역할 원본 언어를 눌러 한국어와 함께 준비하세요. 번역할 수 없을 때는 원문이 표시됩니다. 화면 댓글은 재생 시점에 맞춰 미리 번역합니다.')),
         Wrap(spacing:8,children:[for(final e in languages.entries)
           ActionChip(label:Text(e.value),onPressed:busy?null:()=>perform(()async{
@@ -59,13 +80,78 @@ class _KoreanSettingsState extends State<KoreanSettings>{
         const Divider(),
         ListTile(title:Text(Ko.key.isEmpty?'TMDB 연결 · 선택 사항':'TMDB 연결됨'),subtitle:const Text('등록하면 작품 원제를 TMDB로 보내 한국어 정보를 조회합니다. 정확히 일치하지 않으면 기기 내 번역을 사용합니다. 키는 이 기기의 키체인에 보관합니다.')),
         TextField(controller:token,obscureText:true,enableSuggestions:false,autocorrect:false,
-          decoration:const InputDecoration(labelText:'API 읽기 액세스 토큰 또는 v3 키',border:OutlineInputBorder())),
+          decoration:InputDecoration(labelText:'API 읽기 액세스 토큰 또는 v3 키',border:const OutlineInputBorder(),suffixIcon:IconButton(tooltip:'붙여넣기',icon:const Icon(Icons.content_paste),onPressed:()=>pasteKey(token)))),
         const SizedBox(height:10),
         Wrap(spacing:8,children:[
           FilledButton(onPressed:busy?null:(){final v=token.text.trim();if(v.isNotEmpty)perform(()=>save(v));},child:const Text('확인 및 저장')),
           if(Ko.key.isNotEmpty)TextButton(onPressed:busy?null:()=>perform(()=>save('')),child:const Text('연결 해제')),
           TextButton(onPressed:()=>launchUrl(Uri.parse('https://www.themoviedb.org/settings/api'),mode:LaunchMode.externalApplication),child:const Text('TMDB 키 관리')),
         ]),
+        const Divider(),
+        SwitchListTile(title:const Text('외부 한글 자막 자동 검색'),value:Ko.prefs?.getBool('ko.autoSearch')??false,
+          subtitle:const Text('재생할 때 작품명과 회차를 곰랩 및 키를 등록한 사이트에 전송합니다. 한 건만 정확히 일치하면 자동 적용하고 여러 건이면 목록을 보여 줍니다.'),
+          onChanged:(v)=>Ko.change('autoSearch',v)),
+        const ServiceKey('subdl','SubDL'),
+        const ServiceKey('opensubtitles','OpenSubtitles'),
+        const ServiceKey('subsource','SubSource'),
+        const Text('씨네스트는 검색 페이지에서 직접 확인하세요. 자막 사이트별 로그인이나 다운로드 한도가 적용될 수 있습니다.'),
+        const Divider(),
+        ListTile(title:const Text('한국어 콘텐츠 캐시 비우기'),subtitle:const Text('표지, 작품 정보, 번역문, 저장한 자막을 삭제합니다. API 키와 시청 기록은 유지됩니다.'),trailing:const Icon(Icons.delete_outline),onTap:()async{
+          final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('저장한 한국어 콘텐츠를 삭제할까요?'),actions:[
+            TextButton(onPressed:()=>Navigator.pop(c),child:const Text('취소')),
+            TextButton(onPressed:()=>Navigator.pop(c,true),child:const Text('삭제'))]));
+          if(ok==true)await LocalKo.clear();
+        }),
         const Text('영상에 합쳐진 자막은 자동 번역할 수 없습니다. 재생 화면의 ⋮ 메뉴에서 별도 자막 파일을 열 수 있습니다.'),
       ])));
+}
+
+Future<void> pasteKey(TextEditingController c) async {
+  final value=(await Clipboard.getData('text/plain'))?.text?.trim();
+  if(value!=null&&value.isNotEmpty)c.text=value;
+}
+
+class ServiceKey extends StatefulWidget{
+  final String service,name;
+  const ServiceKey(this.service,this.name,{super.key});
+  @override
+  State<ServiceKey> createState()=>_KeyState();
+}
+class _KeyState extends State<ServiceKey>{
+  final input=TextEditingController();
+  String note='';
+  @override
+  void dispose(){input.dispose();super.dispose();}
+  Future<void> save(String value)async{
+    final service=widget.service;
+    if(value.contains(RegExp(r'\s')))return;
+    bool saved=false;
+    try{
+      saved=await Ko.bridge.invokeMethod<bool>('saveKey',{'service':service,'key':value})??false;
+    }catch(_){}
+    Ko.keys[service]=value;
+    Ko.refresh();
+    if(mounted)setState((){
+      input.clear();
+      note=saved?(value.isEmpty?'삭제했습니다.':'저장했습니다. 첫 요청에서 인증을 확인합니다.'):'키체인 오류로 이번 실행에서만 적용합니다.';
+    });
+  }
+  @override
+  Widget build(BuildContext context){
+    final set=Ko.keys[widget.service]?.isNotEmpty==true;
+    return ExpansionTile(title:Text('${widget.name} API 키'),subtitle:Text(set?'등록됨':'미등록'),children:[
+      TextField(controller:input,obscureText:true,enableSuggestions:false,autocorrect:false,
+        decoration:InputDecoration(labelText:'API 키',border:const OutlineInputBorder(),
+        suffixIcon:IconButton(tooltip:'붙여넣기',icon:const Icon(Icons.content_paste),onPressed:()=>pasteKey(input)))),
+      Wrap(children:[
+        TextButton(onPressed:(){if(input.text.trim().isNotEmpty)save(input.text.trim());},child:const Text('저장')),
+        if(set)TextButton(onPressed:()=>save(''),child:const Text('삭제')),
+        if(set&&widget.service=='gpt')TextButton(onPressed:()async{
+          final t=await Ko.gpt('今日は楽しかった。');
+          if(mounted)setState(()=>note=t??Ko.apiStatus.value);
+        },child:const Text('유료 번역 테스트')),
+      ]),
+      if(note.isNotEmpty)Text(note),
+    ]);
+  }
 }

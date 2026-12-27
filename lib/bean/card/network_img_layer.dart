@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:io';
+import 'package:kazumi/korean/ko.dart';
+import 'package:kazumi/modules/bangumi/bangumi_item.dart';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -12,6 +15,7 @@ class NetworkImgLayer extends StatefulWidget {
   const NetworkImgLayer({
     super.key,
     this.src,
+    this.work,
     required this.width,
     required this.height,
     this.fit = BoxFit.cover,
@@ -25,6 +29,7 @@ class NetworkImgLayer extends StatefulWidget {
     this.borderRadius,
   });
 
+  final BangumiItem? work;
   final String? src;
   final double width;
   final double height;
@@ -105,6 +110,19 @@ class _NetworkImgLayerState extends State<NetworkImgLayer> {
 
   @override
   Widget build(BuildContext context) {
+    final item=widget.work;
+    if(item==null)return original(context);
+    return ValueListenableBuilder<int>(valueListenable:Ko.revision,builder:(context,v,_){
+      return FutureBuilder<File?>(key:ValueKey((item.id,v)),future:LocalKo.poster(item),builder:(ctx,s){
+        final file=s.data;
+        if(file==null)return original(context);
+        return ClipRRect(borderRadius:_borderRadius,child:Image.file(file,width:widget.width,height:widget.height,
+          fit:widget.fit,color:widget.color,colorBlendMode:widget.colorBlendMode,filterQuality:widget.filterQuality,
+          errorBuilder:(context,err,stack)=>original(context)));
+      });
+    });
+  }
+  Widget original(BuildContext context){
     final imageUrl = widget.src ?? '';
     if (imageUrl.isEmpty) {
       return _placeholder(context);

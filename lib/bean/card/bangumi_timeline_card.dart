@@ -186,7 +186,7 @@ class BangumiTimelineCard extends StatelessWidget {
                             color: colors.onSurfaceVariant),
                       ),
                     )
-                  : NetworkImgLayer(
+                  : NetworkImgLayer(work:bangumiItem,
                       src: imageUrl,
                       width: constraints.maxWidth,
                       height: constraints.maxHeight,

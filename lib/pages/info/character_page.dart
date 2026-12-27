@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'package:kazumi/korean/ko.dart';
 import 'package:flutter/material.dart';
 import 'package:kazumi/bean/widget/empty_state_widget.dart';
 import 'package:skeletonizer/skeletonizer.dart';
@@ -91,10 +92,10 @@ class _CharacterPageState extends State<CharacterPage> {
         backgroundColor: Colors.transparent,
         body: Column(
           children: [
-            MaterialBottomSheetHeader(
-              title: name.isEmpty ? '인물' : name,
+            KoLabel(name,(value)=>MaterialBottomSheetHeader(
+              title: value.isEmpty ? '인물' : value,
               onClose: () => Navigator.of(context).pop(),
-            ),
+            ),japanese:true),
             const ConnectedTabs(
               padding: materialBottomSheetTabsPadding,
               labels: ['정보', '감상평'],
