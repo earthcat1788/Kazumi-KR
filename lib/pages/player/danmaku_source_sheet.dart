@@ -136,6 +136,14 @@ class _DanmakuSourceSheetState extends State<_DanmakuSourceSheet> {
       return;
     }
 
+    final link=Uri.tryParse(keyword);
+    if(link!=null&&link.host=='ani.gamer.com.tw'&&link.path=='/animeVideo.php'){
+      final sn=int.tryParse(link.queryParameters['sn']??'');
+      if(sn!=null&&sn>0&&sn<100000000){
+        await _selectEpisode(DanmakuEpisode(episodeId:-sn,episodeTitle:'Gamer $sn'));
+        return;
+      }
+    }
     final recordSearch = !GStorage.getSetting(SettingsKeys.privateMode);
     setState(() {
       _loading = true;

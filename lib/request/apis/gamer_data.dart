@@ -15,19 +15,32 @@ class GamerData {
 
   static Map<int,int> volumes(Map anime){
     final episodes=<int,int>{};
-    final groups=anime['volumes'];
-    final main=groups is List&&groups.isNotEmpty?groups.first:groups is Map?groups['0']:null;
+    final groups=anime['volumes']??anime['episodes'];
+    final main=groups is List&&groups.isNotEmpty?(groups.first is List?groups.first:groups):groups is Map?groups['0']:null;
     if(main is List){
       for(final v in main.whereType<Map>()){
         final number=int.tryParse('${v["volume"]}'.trim().replaceFirst(RegExp(r'\.0+$'),''));
-        final sn=int.tryParse('${v["video_sn"]}');
+        final sn=int.tryParse('${v["video_sn"]??v["videoSn"]??v["sn"]}');
         if(number!=null&&number>0&&sn!=null&&sn>0)episodes.putIfAbsent(number,()=>sn);
       }
     }
     return episodes;
   }
 
+  static Future<Map<int,int>> videoInfo(Map<String,int> params,int series)async{
+    final data=await _get('anime/v1/video.php',params);
+    final anime=data['anime'] as Map;
+    final id=anime['animeSn']??anime['anime_sn']??anime['sn'];
+    if(id!=null&&'$id'!='$series')throw const FormatException('Gamer 작품 불일치');
+    if(params.containsKey('videoSn')&&id==null)throw const FormatException('Gamer 작품 확인 불가');
+    final result=volumes(anime);
+    if(result.isEmpty)throw const FormatException('Gamer 회차 정보 없음');
+    return result;
+  }
+
   static Future<Map<int,int>> episodes(int series)async{
+    try{return await videoInfo({'animeSn':series},series);}catch(_){}
+
     // bangumi-data stores the animeRef SN. Each episode has its own video_sn.
     Future<Map<int,int>> lookup(Map<String,int> query)async{
       final data=await _get('mobile_app/anime/v3/video.php',query);
@@ -38,6 +51,12 @@ class GamerData {
       return result;
     }
     try{return await lookup({'anime_sn':series});}catch(_){
+      // Optional verified first-episode link when the series endpoint is unavailable.
+      const knownVideo={149355:51705};
+      final seed=knownVideo[series];
+      if(seed!=null){
+        try{return await videoInfo({'videoSn':seed},series);}catch(_){}
+      }
       final ref=await _client.get<String>('https://ani.gamer.com.tw/animeRef.php',
         queryParameters:{'sn':series},options:Options(responseType:ResponseType.plain,
           followRedirects:false,validateStatus:(s)=>s!=null&&s>=200&&s<400));
