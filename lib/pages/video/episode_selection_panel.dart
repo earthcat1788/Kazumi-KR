@@ -1,3 +1,5 @@
+import 'package:kazumi/korean/ko.dart';
+import 'package:kazumi/modules/bangumi/bangumi_item.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -21,6 +23,7 @@ class EpisodeSelectionPanel extends StatefulWidget {
   const EpisodeSelectionPanel({
     super.key,
     required this.title,
+    this.work,
     required this.roads,
     required this.selectedRoad,
     required this.selectedEpisode,
@@ -31,6 +34,7 @@ class EpisodeSelectionPanel extends StatefulWidget {
   });
 
   final String title;
+  final BangumiItem? work;
   final List<Road> roads;
   final int selectedRoad;
   final int selectedEpisode;
@@ -84,7 +88,7 @@ class EpisodeSelectionPanelState extends State<EpisodeSelectionPanel>
     final index = episode - 1;
     if (index >= 0 && index < road.identifier.length) {
       final trimmed = road.identifier[index].trim();
-      if (trimmed.isNotEmpty) return trimmed;
+      if (trimmed.isNotEmpty) return koreanEpisode(trimmed);
     }
     return '${episode}화';
   }
@@ -314,10 +318,9 @@ class EpisodeSelectionPanelState extends State<EpisodeSelectionPanel>
                         children: [
                           Semantics(
                             header: true,
-                            child: Text(
-                              widget.title.trim().isEmpty
-                                  ? '회차 목록'
-                                  : widget.title.trim(),
+                            child: KoreanText(
+                              widget.title.trim().isEmpty ? '회차 목록' : widget.title.trim(),
+                              (title) => Text(title,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.titleLarge?.copyWith(
@@ -325,7 +328,7 @@ class EpisodeSelectionPanelState extends State<EpisodeSelectionPanel>
                                 color: colors.onSurface,
                                 height: 1.25,
                               ),
-                            ),
+                            ), item: widget.work),
                           ),
                           if (widget.roads.length > 1) ...[
                             const SizedBox(height: 12),
@@ -591,10 +594,10 @@ class _EpisodeUtilityBar extends StatelessWidget {
     final compact = availableWidth < 324 || textScale > 1.3;
 
     final countLabel = compact
-        ? '$count 화'
+        ? '${count}화'
         : isOffline
-            ? '저장됨 · $count 화'
-            : '총 $count 화';
+            ? '저장됨 · ${count}화'
+            : '총 ${count}화';
 
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: gutter, vertical: 4),

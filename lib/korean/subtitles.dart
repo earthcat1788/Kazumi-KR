@@ -13,6 +13,7 @@ import 'package:dio/dio.dart';
 import 'package:archive/archive.dart' show ZipDecoder;
 import 'package:url_launcher/url_launcher.dart';
 part 'search.dart';
+part 'export.dart';
 part 'caption_translation.dart';
 
 String sourceCode(SubtitleTrack t){
@@ -36,11 +37,19 @@ Future<void> showKoreanSubtitles(BuildContext context,Player? p,BangumiItem work
   if(p==null)return;
   final mode=modeOf(p);
   final tracks=choices(p);
+  final finder=_Finder(work,episode);
+  final saved=_savedCaptions(finder);
+  final report=LocalKo.box?.get('report.${finder.cache}');
   final selection=await showModalBottomSheet<int>(context:context,useSafeArea:true,isScrollControlled:true,
     builder:(ctx)=>SafeArea(child:ConstrainedBox(constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(ctx).height*.82),
       child:ListView(shrinkWrap:true,children:[
         const ListTile(title:Text('한국어 자막',style:TextStyle(fontWeight:FontWeight.bold))),
         ListTile(leading:const Icon(Icons.travel_explore),title:const Text('외부 한글 자막 검색'),subtitle:Text('${work.name} · ${episode}화'),onTap:()=>Navigator.pop(ctx,-4)),
+        ListTile(leading:const Icon(Icons.ios_share),title:const Text('다운로드한 자막 내보내기'),
+          subtitle:Text(saved.isEmpty?'이 회차에 저장된 자막이 없습니다':'${saved.map((f)=>f.label).join(" · ")} · UTF-8'),
+          enabled:saved.isNotEmpty,onTap:()=>Navigator.pop(ctx,-5)),
+        if(report!=null)ExpansionTile(leading:const Icon(Icons.manage_search),title:const Text('최근 자막 검색 내역'),
+          children:[Padding(padding:const EdgeInsets.all(16),child:SelectableText(report))]),
         SwitchListTile(title:const Text('현재 자막을 한국어로 번역'),value:mode.value,
           subtitle:const Text('텍스트 자막만 지원 · 설정에서 원본 언어를 준비하세요.'),
           onChanged:(_)=>Navigator.pop(ctx,-3)),
@@ -56,6 +65,7 @@ Future<void> showKoreanSubtitles(BuildContext context,Player? p,BangumiItem work
   if(selection==null||!context.mounted)return;
   final messenger=ScaffoldMessenger.maybeOf(context);
   try{
+    if(selection==-5){await _exportCaption(context,finder,saved);return;}
     if(selection==-4){
       await searchExternal(context,p,work,episode);
       return;
@@ -135,14 +145,14 @@ class _CaptionState extends State<KoreanCaptions>{
       widget.child,
       Positioned(left:12,right:12,bottom:22,child:IgnorePointer(child:
         StreamBuilder<List<String>>(stream:p.stream.subtitle,initialData:p.state.subtitle,builder:(context,s){
-          final raw=(s.data??[]).where((e)=>e.trim().isNotEmpty).join('\n').trim();
+          final raw=compactCaption((s.data??[]).join('\n'));
           if(raw.isEmpty)return const SizedBox.shrink();
           return ValueListenableBuilder<bool>(valueListenable:modeOf(p),builder:(context,translate,_){
             final code=sourceCode(p.state.track.subtitle);
             return FutureBuilder<String>(key:ValueKey((raw,translate,code)),
               future:translate&&code!='ko'?Ko.translate(raw,code:code,urgent:true):null,
-              builder:(context,out)=>Text(out.data??raw,textAlign:TextAlign.center,maxLines:4,
-                overflow:TextOverflow.ellipsis,style:TextStyle(fontFamily:'NotoSansCJKkr',fontWeight:FontWeight.w600,
+              builder:(context,out)=>Text(compactCaption(out.data??raw),textAlign:TextAlign.center,maxLines:4,
+                overflow:TextOverflow.ellipsis,style:TextStyle(height:1.18,leadingDistribution:TextLeadingDistribution.even,fontFamily:'NotoSansCJKkr',fontWeight:FontWeight.w600,
                   decoration:TextDecoration.none,color:Colors.white,backgroundColor:Colors.black54,
                   fontSize:(MediaQuery.sizeOf(context).shortestSide*.054).clamp(16,30).toDouble(),
                   shadows:const [Shadow(color:Colors.black,blurRadius:3)])));

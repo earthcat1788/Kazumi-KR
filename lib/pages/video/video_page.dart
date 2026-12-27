@@ -516,6 +516,7 @@ class _VideoPageState extends State<VideoPage>
         return EpisodeSelectionPanel(
           key: _episodePanelKey,
           title: videoPageController.title,
+          work: videoPageController.bangumiItem,
           roads: videoPageController.roadList,
           selectedRoad: videoPageController.selectedEpisode.road,
           selectedEpisode: videoPageController.selectedEpisode.episode,

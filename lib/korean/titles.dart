@@ -63,3 +63,12 @@ class KoEpisode extends StatelessWidget{
     return KoLabel(other,(second)=>render(main,main==second?null:second),japanese:true);
   },japanese:RegExp('[ぁ-ヿ]').hasMatch(title));
 }
+
+String koreanEpisode(String input) {
+  final text=input.trim();
+  final number=RegExp(r'^(?:第\s*|EP(?:ISODE)?\.?\s*)?(\d{1,5}(?:\.\d+)?)\s*(?:集|话|話|回|화)?$',caseSensitive:false);
+  String format(String n)=>'${n.replaceFirst(RegExp(r"^0+(?=\d)"),"")}화';
+  final m=number.firstMatch(text);
+  if(m!=null)return format(m[1]!);
+  return text.replaceAllMapped(RegExp(r'第\s*(\d+(?:\.\d+)?)\s*[集话話回]'),(m)=>format(m[1]!));
+}

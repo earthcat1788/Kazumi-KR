@@ -26,6 +26,15 @@ class _Finder {
   }
   final hits=<_Hit>[];
   final notes=<String>[];
+  final attempts=<String,Set<String>>{};
+  void record(String site,String query){
+    if(!closed)attempts.putIfAbsent(site,()=><String>{}).add(query);
+  }
+  String get report=>[
+    '$label 자막 · $code · ${hits.length}건',
+    for(final e in attempts.entries)'${e.key}\n${e.value.join(" · ")}',
+    ...notes.toSet(),
+  ].join('\n\n');
   final dio=Dio(BaseOptions(connectTimeout:const Duration(seconds:6),receiveTimeout:const Duration(seconds:12),followRedirects:false));
   late String title=item.name.trim().isEmpty?item.nameCn:item.name;
   late String ko=title;
@@ -75,11 +84,13 @@ class _Finder {
       guard('곰랩',worker),guard('곰랩',worker),
       for(final e in {'subdl':subdl,'opensubtitles':opensubs,'subsource':subsource}.entries)
         if(Ko.keys[e.key]?.isNotEmpty==true)guard(e.key,()async{
-          for(final q in {if(en.isNotEmpty)en,title,ko}){
+          for(final q in {if(tmdb!=null&&e.key!='subsource') '',if(en.isNotEmpty)en,title,ko,item.nameCn}){
+            if(q.trim().isEmpty&&(q.isNotEmpty||tmdb==null||e.key=='subsource'))continue;
             if(closed)break;
             final site={'subdl':'SubDL','opensubtitles':'OpenSubtitles','subsource':'SubSource'}[e.key];
+            record(site!,q.isEmpty?'TMDB ID $tmdb':q);
             await e.value(Ko.keys[e.key]!,q);
-            if((tmdb!=null&&e.key!='subsource')||hits.any((hit)=>hit.site==site))break;
+            if(hits.any((hit)=>hit.site==site))break;
           }
         })
         else Future.sync((){notes.add('${e.key} 키 미등록');}),
@@ -105,6 +116,7 @@ class _Finder {
   }
   final gomIds=<String>{};
   Future<void> gom(String query)async{
+    record('곰랩',query);
     final page=await dio.get<String>('https://www.gomlab.com/subtitle-search',
       queryParameters:{'preface':english?'eng':'kr','lang':english?'eng':'kr','keyword':query,'page':1},options:Options(responseType:ResponseType.plain));
     for(final a in html.parse(page.data).querySelectorAll('a[href*="subtitle-info"]')){
@@ -119,26 +131,26 @@ class _Finder {
   Future<void> subdl(String key,String q)async{
     final r=await dio.get('https://api.subdl.com/api/v1/subtitles',queryParameters:{
       'api_key':key,'languages':lang.toUpperCase(),'type':movie?'movie':'tv',
-      if(tmdb!=null)'tmdb_id':tmdb else 'film_name':q,
+      if(q.isEmpty)'tmdb_id':tmdb else 'film_name':q,
       if(!movie)'season_number':season,if(!movie)'episode_number':episode});
     for(final s in r.data['subtitles']??[]){
       final path=s['url'].toString();
       if(!path.startsWith('/subtitle/'))continue;
       final name=(s['release_name']??s['name']??path).toString();
-      add('dl.$path',(site:'SubDL',name:name,exact:tmdb!=null&&(movie||match(name)||('$episode'=='${s["episode_from"]}'&&'$episode'=='${s["episode_end"]}')),fetch:()=>bytes('https://dl.subdl.com$path')));
+      add('dl.$path',(site:'SubDL',name:name,exact:q.isEmpty&&(movie||match(name)||('$episode'=='${s["episode_from"]}'&&'$episode'=='${s["episode_end"]}')),fetch:()=>bytes('https://dl.subdl.com$path')));
     }
   }
   Future<void> opensubs(String key,String q)async{
     const base='https://api.opensubtitles.com/api/v1';
     final options=Options(headers:{'Api-Key':key,'User-Agent':'KazumiKR v2.5.1','Accept':'application/json'});
     final r=await dio.get('$base/subtitles',options:options,queryParameters:{
-      'languages':lang,if(tmdb==null)'query':q else if(movie)'tmdb_id':tmdb else 'parent_tmdb_id':tmdb,
+      'languages':lang,if(q.isNotEmpty)'query':q else if(movie)'tmdb_id':tmdb else 'parent_tmdb_id':tmdb,
       if(!movie)'season_number':season,if(!movie)'episode_number':episode});
     for(final s in r.data['data']??[]){
       final a=s['attributes'];
       for(final f in a['files']??[]){
         final name=(f['file_name']??a['release']??code).toString();
-        add('os.${f["file_id"]}',(site:'OpenSubtitles',name:name,exact:tmdb!=null&&(movie||match(name)||('${a["feature_details"]?["episode_number"]}'=='$episode'&&'${a["feature_details"]?["season_number"]}'=='$season')),fetch:()async{
+        add('os.${f["file_id"]}',(site:'OpenSubtitles',name:name,exact:q.isEmpty&&(movie||match(name)||('${a["feature_details"]?["episode_number"]}'=='$episode'&&'${a["feature_details"]?["season_number"]}'=='$season')),fetch:()async{
           final res=await dio.post('$base/download',data:{'file_id':f['file_id'],'sub_format':'srt'},options:options);
           return bytes(res.data['link']);
         }));
@@ -232,9 +244,11 @@ Future<void> searchExternal(BuildContext context,Player p,BangumiItem item,int e
     String? text=auto?LocalKo.box?.get(finder.cache):null;
     String name='저장한 한글 자막';
     if(text==null){
-      if(!auto)tell('원제와 $ep화로 한글 자막 검색 중…');
+      if(!auto)tell('${ep}화 한글 자막 검색 중 · 사용 가능한 원제·한글명·영문명과 작품 ID 활용');
       await finder.lookup();
       if(!active())return;
+      final koreanReport=finder.report;
+      LocalKo.put('report.${finder.cache}',koreanReport);
       while(true){
       if(finder.hits.isEmpty&&!finder.english){
         final messages=finder.notes.toSet();
@@ -245,6 +259,7 @@ Future<void> searchExternal(BuildContext context,Player p,BangumiItem item,int e
           tell('한글 자막을 찾지 못해 영어 자막을 검색합니다.');
           await finder.lookup();
           if(!active())return;
+          LocalKo.put('report.${finder.cache}','$koreanReport\n\n${finder.report}');
           finder.notes.addAll(messages.difference(finder.notes.toSet()));
         }
       }

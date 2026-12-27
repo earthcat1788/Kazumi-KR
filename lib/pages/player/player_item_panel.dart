@@ -828,7 +828,7 @@ class _PlayerItemPanelState extends State<PlayerItemPanel> {
                   child: compact
                       ? const SizedBox(height: 40)
                       : KoreanText(videoPageController.title, (koTitle)=>Text(
-                          ' ${koTitle} [${videoPageController.roadList[videoPageController.selectedEpisode.road].identifier[videoPageController.selectedEpisode.episode - 1]}]',
+                          ' ${koTitle} [${koreanEpisode(videoPageController.roadList[videoPageController.selectedEpisode.road].identifier[videoPageController.selectedEpisode.episode - 1])}]',
                           style: TextStyle(
                             color: Colors.white,
                             fontSize: Theme.of(context)
