@@ -9,13 +9,17 @@ xcodebuild -version
 flutter --version
 bash tool/prepare_font.sh
 flutter pub get
-flutter build ios --release --no-codesign \
+stage="$(mktemp -d)"
+trap 'rm -rf "$stage"' EXIT
+dart analyze --no-fatal-warnings lib/korean 2>&1 | grep 'error -' || true
+if ! flutter build ios --verbose --release --no-codesign \
   --dart-define="DANDANAPI_APPID=${DANDANAPI_APPID:-}" \
   --dart-define="DANDANAPI_KEY=${DANDANAPI_KEY:-}" \
   --dart-define="KAZUMI_APPID=${KAZUMI_APPID:-}" \
-  --dart-define="KAZUMI_KEY=${KAZUMI_KEY:-}"
-stage="$(mktemp -d)"
-trap 'rm -rf "$stage"' EXIT
+  --dart-define="KAZUMI_KEY=${KAZUMI_KEY:-}" > "$stage/build.log" 2>&1; then
+  grep -Ei 'error:|fatal error|BUILD FAILED|No space left|Command .*failed' "$stage/build.log" | grep -viE 'dart.defines|APPID|_KEY|base64' | cut -c1-380 | tail -45 || true
+  exit 1
+fi
 mkdir "$stage/Payload"
 ditto build/ios/iphoneos/Runner.app "$stage/Payload/Runner.app"
 assets="$stage/Payload/Runner.app/Frameworks/App.framework/flutter_assets"
