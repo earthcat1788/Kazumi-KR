@@ -14,6 +14,7 @@ import 'package:archive/archive.dart' show ZipDecoder;
 import 'package:url_launcher/url_launcher.dart';
 part 'search.dart';
 part 'export.dart';
+part 'quick_translation.dart';
 part 'caption_translation.dart';
 
 String sourceCode(SubtitleTrack t){
@@ -39,12 +40,16 @@ Future<void> showKoreanSubtitles(BuildContext context,Player? p,BangumiItem work
   final tracks=choices(p);
   final finder=_Finder(work,episode);
   final saved=_savedCaptions(finder);
+  final english=LocalKo.box?.get('en.${finder.cache}');
   final report=LocalKo.box?.get('report.${finder.cache}');
   final selection=await showModalBottomSheet<int>(context:context,useSafeArea:true,isScrollControlled:true,
     builder:(ctx)=>SafeArea(child:ConstrainedBox(constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(ctx).height*.82),
       child:ListView(shrinkWrap:true,children:[
         const ListTile(title:Text('한국어 자막',style:TextStyle(fontWeight:FontWeight.bold))),
         ListTile(leading:const Icon(Icons.travel_explore),title:const Text('외부 한글 자막 검색'),subtitle:Text('${work.name} · ${episode}화'),onTap:()=>Navigator.pop(ctx,-4)),
+        ListTile(leading:const Icon(Icons.translate),title:const Text('영어 자막 전체 번역'),
+          subtitle:Text(english==null?'영어 자막을 먼저 다운로드하세요':'ChatGPT로 번역 · 번역 파일 적용 · GPT API'),
+          enabled:english!=null,onTap:()=>Navigator.pop(ctx,-6)),
         ListTile(leading:const Icon(Icons.ios_share),title:const Text('다운로드한 자막 내보내기'),
           subtitle:Text(saved.isEmpty?'이 회차에 저장된 자막이 없습니다':'${saved.map((f)=>f.label).join(" · ")} · UTF-8'),
           enabled:saved.isNotEmpty,onTap:()=>Navigator.pop(ctx,-5)),
@@ -65,6 +70,7 @@ Future<void> showKoreanSubtitles(BuildContext context,Player? p,BangumiItem work
   if(selection==null||!context.mounted)return;
   final messenger=ScaffoldMessenger.maybeOf(context);
   try{
+    if(selection==-6&&english!=null){await _quickTranslate(context,p,finder,english);return;}
     if(selection==-5){await _exportCaption(context,finder,saved);return;}
     if(selection==-4){
       await searchExternal(context,p,work,episode);

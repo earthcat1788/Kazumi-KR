@@ -35,6 +35,30 @@ private func koreanBridge(_ call: FlutterMethodCall, _ result: @escaping Flutter
         return
     }
     let args = call.arguments as? [String: String] ?? [:]
+    if call.method == "shareCaption", let text = args["text"] {
+        guard var top = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
+            .flatMap({ $0.windows }).first(where: { $0.isKeyWindow })?.rootViewController
+        else { result(false); return }
+        while let next = top.presentedViewController { top = next }
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let name = (args["name"] ?? "").filter { $0.isNumber || $0 == "S" || $0 == "E" }
+        let url = dir.appendingPathComponent("Kazumi_\(name).txt")
+        do {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try text.write(to: url, atomically: true, encoding: .utf8)
+        } catch { result(false); return }
+        let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        if let pop = sheet.popoverPresentationController {
+            pop.sourceView = top.view
+            pop.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.midY, width: 1, height: 1)
+        }
+        sheet.completionWithItemsHandler = { _, completed, _, _ in
+            try? FileManager.default.removeItem(at: dir)
+            result(completed)
+        }
+        top.present(sheet, animated: true)
+        return
+    }
     if call.method == "readKey" || call.method == "saveKey" {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,

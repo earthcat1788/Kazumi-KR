@@ -44,7 +44,7 @@ class _KoreanSettingsState extends State<KoreanSettings>{
         for(final e in {'metadata':'작품명과 줄거리','comments':'감상평·답글·화면 댓글 번역','subs':'재생 시 한국어 자막 우선'}.entries)
           SwitchListTile(title:Text(e.value),value:Ko.enabled(e.key),onChanged:(v)=>Ko.change(e.key,v)),
         const Divider(),
-        const ListTile(title:Text('댓글 번역 방식'),subtitle:Text('외부 영어 자막에도 적용됩니다. GPT API는 전송 전 확인하고 무료 ChatGPT는 직접 복사·붙여넣기로 번역합니다.')),
+        const ListTile(title:Text('댓글 번역 방식'),subtitle:Text('외부 영어 자막에도 적용됩니다. GPT API는 전송 전 확인하고 ChatGPT 직접 번역은 한 회차를 통째로 복사하거나 공유한 뒤 번역 파일을 적용하세요.')),
         for(final e in {'apple':'Apple 기기 내 번역 · 기본','manual':'ChatGPT 무료 · 직접 번역','gpt':'GPT API · 자동 번역'}.entries)
           ListTile(leading:Icon(Ko.engine==e.key?Icons.radio_button_checked:Icons.radio_button_unchecked),
             title:Text(e.value),onTap:()async{

@@ -243,6 +243,13 @@ Future<void> searchExternal(BuildContext context,Player p,BangumiItem item,int e
   try{
     String? text=auto?LocalKo.box?.get(finder.cache):null;
     String name='저장한 한글 자막';
+    if(auto){
+      final original=LocalKo.box?.get('en.${finder.cache}');
+      final preferred=LocalKo.box?.get('preferred.${finder.cache}');
+      if(original!=null&&preferred!=null&&preferred.endsWith('.${LocalKo.hash(original)}')){
+        text=LocalKo.box?.get('caption.$preferred')??text;
+      }
+    }
     if(text==null){
       if(!auto)tell('${ep}화 한글 자막 검색 중 · 사용 가능한 원제·한글명·영문명과 작품 ID 활용');
       await finder.lookup();
@@ -283,12 +290,18 @@ Future<void> searchExternal(BuildContext context,Player p,BangumiItem item,int e
       }
     }
     if(text==null||!active())return;
-    LocalKo.put(finder.storage,text);
+    if(finder.english||name!='저장한 한글 자막')LocalKo.put(finder.storage,text);
+    if(!finder.english&&name!='저장한 한글 자막')await LocalKo.box?.delete('preferred.${finder.cache}');
+    if(finder.english&&Ko.engine=='manual'){
+      await _quickTranslate(context,p,finder,text,direct:true);
+      return;
+    }
     final english=finder.english;
     var live=english;
     if(english&&Ko.engine!='apple'){
       final translated=await translateFile(context,text,active,tell);
       if(!active()||translated==null)return;
+      LocalKo.put('preferred.${finder.cache}','gpt.${LocalKo.hash(text)}');
       live=false;
       text=translated;
     }
