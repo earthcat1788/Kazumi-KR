@@ -25,11 +25,10 @@ Future<void> showSubtitleSync(BuildContext context,Player? p,BangumiItem work,in
   final initial=url();
   var updates=Future<void>.value();
   String? error;
-  await showModalBottomSheet<void>(context:context,isScrollControlled:true,useSafeArea:true,
-    barrierColor:Colors.transparent,
-    builder:(ctx)=>StatefulBuilder(builder:(c,refresh){
+  await modeOf(p).syncPreview.show(context, _captionText(p),
+    StatefulBuilder(builder:(c,refresh){
       void change(int next){
-        if(url()!=initial){Navigator.pop(ctx);return;}
+        if(url()!=initial){Navigator.pop(c);return;}
         refresh((){ticks=next.clamp(-3000,3000).toInt();error=null;});
         final value=ticks;
         updates=updates.then((_)async{
@@ -48,16 +47,16 @@ Future<void> showSubtitleSync(BuildContext context,Player? p,BangumiItem work,in
       Widget step(int n)=>Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:2),
         child:FilledButton.tonal(style:FilledButton.styleFrom(padding:EdgeInsets.zero),
           onPressed:()=>change(ticks+n),child:FittedBox(child:Text(_syncLabel(n))))));
-      return SafeArea(top:false,child:SingleChildScrollView(child:Padding(
+      return Padding(
         padding:const EdgeInsets.fromLTRB(12,4,12,10),
         child:Column(mainAxisSize:MainAxisSize.min,children:[
           Row(children:[
             Expanded(child:Text('자막 싱크 · ${episode}화   ${_syncLabel(ticks)}',style:Theme.of(c).textTheme.titleMedium)),
             TextButton(onPressed:()=>change(0),child:const Text('초기화')),
-            IconButton(tooltip:'닫기',onPressed:()=>Navigator.pop(ctx),icon:const Icon(Icons.close)),
+            IconButton(tooltip:'닫기',onPressed:()=>Navigator.pop(c),icon:const Icon(Icons.close)),
           ]),
           Text(error??'− 자막을 앞당기기         + 자막을 늦추기',style:Theme.of(c).textTheme.bodySmall),
           Row(children:[step(-5),step(-1),step(1),step(5)]),
-        ]))));
+        ]));
     }));
 }

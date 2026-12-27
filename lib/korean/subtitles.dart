@@ -1,3 +1,4 @@
+import 'sync_preview.dart';
 import 'subdl_page.dart';
 import 'subtitle_store.dart';
 import 'episode_match.dart';
@@ -34,6 +35,7 @@ String sourceCode(SubtitleTrack t){
 }
 class CaptionMode extends ValueNotifier<bool>{
   CaptionMode():super(false);
+  final syncPreview = SyncPreview();
   bool manual=false,searching=false;
   String? attempted;
 }
@@ -206,6 +208,12 @@ class _CaptionState extends State<KoreanCaptions>{
     return Stack(fit:StackFit.expand,children:[
       widget.child,
       Positioned(left:12,right:12,bottom:22,child:IgnorePointer(child:
+        modeOf(p).syncPreview.inPlayer(_captionText(p)))),
+    ]);
+  }
+}
+
+Widget _captionText(Player p) =>
         StreamBuilder<List<String>>(stream:p.stream.subtitle,initialData:p.state.subtitle,builder:(context,s){
           final raw=compactCaption((s.data??[]).join('\n'));
           if(raw.isEmpty)return const SizedBox.shrink();
@@ -219,7 +227,4 @@ class _CaptionState extends State<KoreanCaptions>{
                   fontSize:(MediaQuery.sizeOf(context).shortestSide*.054).clamp(16,30).toDouble(),
                   shadows:const [Shadow(color:Colors.black,blurRadius:3)])));
           });
-        }))),
-    ]);
-  }
-}
+        });

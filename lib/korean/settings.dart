@@ -93,16 +93,22 @@ class _KoreanSettingsState extends State<KoreanSettings>{
           TextButton(onPressed:()=>launchUrl(Uri.parse('https://www.themoviedb.org/settings/api'),mode:LaunchMode.externalApplication),child:const Text('TMDB 키 관리')),
         ]),
         const Divider(),
-        SwitchListTile(title:const Text('외부 한글 자막 자동 검색'),value:Ko.prefs?.getBool('ko.autoSearch')??false,
-          subtitle:const Text('재생할 때 작품명과 회차를 곰랩 및 키를 등록한 사이트에 전송합니다. 한글 자막이 없으면 영어 자막을 검색합니다. 한 건만 정확히 일치하면 자동 적용하고 여러 건이면 목록을 보여 줍니다.'),
-          onChanged:(v)=>Ko.change('autoSearch',v)),
-        const ListTile(title:Text('화면 댓글 · DanDanPlay / Gamer / Bilibili'),subtitle:Text('DanDanPlay 앱 인증 정보가 없으면 Gamer와 Bilibili에서 회차별 댓글을 조회합니다. 댓글 제공처 검색창에 Gamer 회차 링크를 붙여넣을 수도 있습니다. 작품 목록은 bangumi-data를 가공했습니다 (CC BY 4.0).')),
-        const ServiceKey('dandanId','DanDanPlay App ID'),
-        const ServiceKey('dandanSecret','DanDanPlay App Secret'),
-        const ServiceKey('subdl','SubDL'),
-        const ServiceKey('opensubtitles','OpenSubtitles'),
-        const ServiceKey('subsource','SubSource'),
-        const Text('씨네스트는 검색 페이지에서 직접 확인하세요. 자막 사이트별 로그인이나 다운로드 한도가 적용될 수 있습니다.'),
+        _serviceCard(context, Icons.subtitles_outlined, '외부 한글 자막 API 키', [
+          SwitchListTile(title:const Text('외부 한글 자막 자동 검색'),value:Ko.prefs?.getBool('ko.autoSearch')??false,
+            subtitle:const Text('재생할 때 작품명과 회차를 곰랩 및 키를 등록한 사이트에 전송합니다. 한글 자막이 없으면 영어 자막을 검색합니다. 한 건만 정확히 일치하면 자동 적용하고 여러 건이면 목록을 보여 줍니다.'),
+            onChanged:(v)=>Ko.change('autoSearch',v)),
+          const ServiceKey('subdl','SubDL'),
+          const ServiceKey('opensubtitles','OpenSubtitles'),
+          const ServiceKey('subsource','SubSource'),
+          const ListTile(subtitle:Text('씨네스트는 검색 페이지에서 직접 확인하세요. 자막 사이트별 로그인이나 다운로드 한도가 적용될 수 있습니다.')),
+        ]),
+        const SizedBox(height:12),
+        _serviceCard(context, Icons.forum_outlined, '화면 댓글 API 인증', const [
+          ListTile(subtitle:Text('DanDanPlay는 App ID와 App Secret이 모두 필요합니다. 등록하지 않아도 Gamer와 Bilibili에서 댓글을 조회합니다. 댓글 제공처 검색창에 Gamer 회차 링크를 붙여넣을 수 있습니다.')),
+          ServiceKey('dandanId','DanDanPlay App ID'),
+          ServiceKey('dandanSecret','DanDanPlay App Secret'),
+          ListTile(subtitle:Text('작품 목록은 bangumi-data를 가공했습니다 (CC BY 4.0).')),
+        ]),
         const Divider(),
         _CacheMeter(key:ValueKey(Ko.revision.value)),
         ListTile(title:const Text('한국어 콘텐츠 캐시 비우기'),subtitle:const Text('표지, 작품 정보, 번역문, 검색으로 받은 자막을 삭제합니다. 직접 연 자막 파일과 API 키, 시청 기록은 유지됩니다.'),trailing:const Icon(Icons.delete_outline),onTap:()async{
@@ -113,6 +119,21 @@ class _KoreanSettingsState extends State<KoreanSettings>{
         }),
         const Text('영상에 합쳐진 자막은 자동 번역할 수 없습니다. 재생 화면의 ⋮ 메뉴에서 별도 자막 파일을 열 수 있습니다.'),
       ])));
+}
+
+Widget _serviceCard(BuildContext context, IconData icon, String title, List<Widget> items) {
+  final theme = Theme.of(context);
+  return Card.outlined(
+    margin: EdgeInsets.zero,
+    child: Column(children: [
+      ListTile(
+        leading: Icon(icon, color: theme.colorScheme.primary),
+        title: Text(title, style: theme.textTheme.titleMedium?.copyWith(color: theme.colorScheme.primary)),
+      ),
+      const Divider(height: 1),
+      ...items,
+    ]),
+  );
 }
 
 Future<void> pasteKey(TextEditingController c) async {
@@ -150,9 +171,10 @@ class _KeyState extends State<ServiceKey>{
   @override
   Widget build(BuildContext context){
     final set=Ko.keys[widget.service]?.isNotEmpty==true;
-    return ExpansionTile(title:Text('${widget.name} API 키'),subtitle:Text(set?'등록됨':'미등록'),children:[
+    final label=widget.service.startsWith('dandan')?widget.name:'${widget.name} API 키';
+    return ExpansionTile(title:Text(label),subtitle:Text(set?'등록됨':'미등록'),children:[
       TextField(controller:input,obscureText:true,enableSuggestions:false,autocorrect:false,
-        decoration:InputDecoration(labelText:'API 키',border:const OutlineInputBorder(),
+        decoration:InputDecoration(labelText:label,border:const OutlineInputBorder(),
         suffixIcon:IconButton(tooltip:'붙여넣기',icon:const Icon(Icons.content_paste),onPressed:()=>pasteKey(input)))),
       Wrap(children:[
         TextButton(onPressed:(){if(input.text.trim().isNotEmpty)save(input.text.trim());},child:const Text('저장')),
