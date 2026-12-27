@@ -1,3 +1,4 @@
+import 'tmdb.dart';
 import 'dart:async';
 import 'dart:collection';
 import 'package:flutter/material.dart';
@@ -130,57 +131,63 @@ class Ko {
       options:Options(headers: {if(!v3)'Authorization':'Bearer $token'}));
     return response.data??{};
   }
-  static String normalize(String s)=>s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9가-힣ぁ-ヿ一-龥]'),'');
+  static String normalize(String s)=>KoreanMetadata.normalize(s);
   static Future<Map<String,String>> metadata(BangumiItem item){
-    if(item.name.trim().isEmpty || item.id<=0) return Future.value({});
+    if(item.id<=0)return Future.value({});
     final id='${item.id}|${item.name}|${item.airDate}';
     final cacheId='tmdb.${item.id}';
-    final saved=LocalKo.box?.get(cacheId);
-    void indexTitle(Map<String,String> data){
-      final name=data['title'];
-      if(name!=null)LocalKo.put('lookup.${normalize(name)}',jsonEncode({item.nameCn,item.name}.where((s)=>s.trim().isNotEmpty).toList()));
-    }
-    if(saved!=null){
-      final data=Map<String,String>.from(jsonDecode(saved));
-      indexTitle(data);
-      return Future.value(data);
-    }
-    if(key.isEmpty)return Future.value({});
-    if(_titles.length>=350 && !_titles.containsKey(id)) _titles.remove(_titles.keys.first);
-    return _titles.putIfAbsent(id,() async{
-      try{
-        final year=int.tryParse(item.airDate.split('-').first);
-        final query=item.name.trim();
+    if(_titles.length>=350&&!_titles.containsKey(id))_titles.remove(_titles.keys.first);
+    return _titles.putIfAbsent(id,()async{
+      final generation=revision.value;
+      final saved=LocalKo.box?.get(cacheId);
+      final cached=<String,String>{};
+      if(saved!=null){
+        try{cached.addAll(Map<String,String>.from(jsonDecode(saved)));}catch(_){}
+      }
+      if(cached.remove('localSummary')!=null)cached.remove('summary');
+      final year=int.tryParse(item.airDate.split('-').first);
+      final token=key;
+      Future<Map<String,dynamic>> get(String path,Map<String,dynamic> params)async{
         final previous=_next;
         _next=previous.then((_)=>Future<void>.delayed(const Duration(milliseconds:130)));
-        final generation=revision.value;
         await previous;
-        if(generation!=revision.value || key.isEmpty)return {};
-        final data=await request('search/multi',key,{'query':query,'include_adult':false});
-        final matches=<Map>[];
-        for(final row in data['results'] as List){
-          if(!['tv','movie'].contains(row['media_type']))continue;
-          final original=row['original_name']??row['original_title']??'';
-          if(normalize(query).isEmpty || normalize(original)!=normalize(query))continue;
-          final date=row['first_air_date']??row['release_date']??'';
-          if(year!=null && year>1900 && !date.startsWith('$year-'))continue;
-          matches.add(row as Map);
-        }
-        if(matches.length!=1)return {};
-        final r=matches.single;
-        final result=<String,String>{'tmdb':r['id'].toString(),'kind':r['media_type']};
-        for(final e in {'title':r['name']??r['title'],'summary':r['overview']}.entries){
-          if(e.value is String && RegExp('[가-힣]').hasMatch(e.value)) result[e.key]=e.value;
-        }
-        if(generation==revision.value){indexTitle(result);LocalKo.put(cacheId,jsonEncode(result));}
-        return result;
-      }catch(_){return {};}
+        if(generation!=revision.value||token!=key)throw StateError('Changed settings');
+        return request(path,token,params);
+      }
+      final result=await KoreanMetadata.load(id:item.id,name:item.name,year:year,
+        aliases:item.alias,cached:cached,fetch:token.isEmpty?null:get);
+      if(generation!=revision.value)return result;
+      final title=result['title'];
+      if(title!=null){
+        LocalKo.put('lookup.${normalize(title)}',jsonEncode({item.nameCn,item.name}.where((s)=>s.trim().isNotEmpty).toList()));
+      }
+      if(result['tmdb']!=null&&token.isNotEmpty)LocalKo.put(cacheId,jsonEncode(result));
+      if(!KoreanMetadata.complete(result)||result.containsKey('localSummary')){
+        Timer(const Duration(minutes:5),(){if(generation==revision.value)_titles.remove(id);});
+      }
+      return result;
     });
   }
   static Future<String> resolve(BangumiItem item,String field,String raw)async{
     final data=await metadata(item);
     if(data.containsKey(field))return data[field]!;
-    return translate(raw);
+    if(field=='summary'&&raw.length>400){
+      final parts=<String>[];
+      for(final line in raw.split(RegExp(r'(?<=[。！？])|\n+'))){
+        if(line.trim().isEmpty)continue;
+        if(parts.isEmpty||parts.last.length+line.length>400){
+          parts.add(line);
+        }else{
+          parts.last+=' $line';
+        }
+      }
+      final translated=<String>[];
+      for(final part in parts){
+        translated.add(await translate(part,urgent:true));
+      }
+      return translated.join('\n');
+    }
+    return translate(raw,urgent:field=='summary');
   }
 }
 
@@ -199,7 +206,7 @@ class KoreanText extends StatelessWidget {
       final request=item==null?Ko.translate(plain,comment:true):Ko.resolve(item!,summary?'summary':'title',original);
       return FutureBuilder<String>(key:ValueKey((version,original,item?.id)),future:request,
         builder:(context,snap){
-          final value=snap.data;
+          final value=snap.data??(item?.id==2567?KoreanMetadata.ichizon[summary?'summary':'title']:null);
           if(value==null||value==plain||value==original||value.trim().isEmpty)return builder(original);
           if(item!=null)return builder(value);
           return _CommentToggle(value,builder(original),Ko.label);
