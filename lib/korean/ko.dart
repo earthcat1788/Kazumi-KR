@@ -155,7 +155,7 @@ class Ko {
         return request(path,token,params);
       }
       final result=await KoreanMetadata.load(id:item.id,name:item.name,year:year,
-        aliases:item.alias,cached:cached,fetch:token.isEmpty?null:get);
+        aliases:[...item.alias,item.nameCn],cached:cached,fetch:token.isEmpty?null:get);
       if(generation!=revision.value)return result;
       final title=result['title'];
       if(title!=null){
@@ -170,6 +170,12 @@ class Ko {
   }
   static Future<String> resolve(BangumiItem item,String field,String raw)async{
     final data=await metadata(item);
+    if(field=='title'){
+      final source=KoreanMetadata.displayTitle(data,item.name,raw);
+      if(data.containsKey('title')||RegExp('[가-힣]').hasMatch(source))return source;
+      final translated=await translate(source);
+      return KoreanMetadata.displayTitle(data,item.name,raw,translated:translated);
+    }
     if(data.containsKey(field))return data[field]!;
     if(field=='summary'&&raw.length>400){
       final parts=<String>[];
@@ -207,6 +213,7 @@ class KoreanText extends StatelessWidget {
       return FutureBuilder<String>(key:ValueKey((version,original,item?.id)),future:request,
         builder:(context,snap){
           final value=snap.data??(item?.id==2567?KoreanMetadata.ichizon[summary?'summary':'title']:null);
+          if(item!=null&&!summary)return builder(value??KoreanMetadata.displayTitle({},item!.name,original));
           if(value==null||value==plain||value==original||value.trim().isEmpty)return builder(original);
           if(item!=null)return builder(value);
           return _CommentToggle(value,builder(original),Ko.label);

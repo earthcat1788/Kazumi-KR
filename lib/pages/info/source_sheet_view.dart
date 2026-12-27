@@ -33,7 +33,9 @@ class _SourceSearchGroup {
 enum _SourceDisplay { preview, expanded, collapsed }
 
 class _SourceSheetView extends StatefulWidget {
+  final BangumiItem work;
   const _SourceSheetView({
+    required this.work,
     required this.keyword,
     required this.groups,
     required this.firstResultSource,
@@ -383,7 +385,7 @@ class _SourceSheetViewState extends State<_SourceSheetView> {
   Widget _buildResult(_SourceSearchGroup group, int index) {
     final theme = Theme.of(context);
     final result = group.results[index];
-    return KoLabel(result.name,(localized)=>SplitListRow(
+    Widget row(String localized)=>SplitListRow(
       first: index == 0,
       last: group.results.length == 1,
       onTap: () => widget.onPlay(group.name, result),
@@ -411,7 +413,11 @@ class _SourceSheetViewState extends State<_SourceSheetView> {
           ),
         ),
       ),
-    ));
+    );
+    final work=widget.work;
+    final key=Ko.normalize(result.name);
+    if(key.isEmpty||![work.name,work.nameCn,...work.alias].any((v)=>Ko.normalize(v)==key))return row(result.name);
+    return KoreanText(result.name,row,item:work);
   }
 
   Widget _buildSearching() => ConstrainedBox(

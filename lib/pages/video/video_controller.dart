@@ -1,3 +1,4 @@
+import 'package:kazumi/korean/episode_match.dart';
 import 'dart:async';
 import 'package:flutter_modular/flutter_modular.dart';
 import 'package:kazumi/modules/roads/road_module.dart';
@@ -370,6 +371,14 @@ abstract class _VideoPageController with Store implements Disposable {
     return isOfflineMode
         ? _resolveOfflineEpisode(selection.episode, road: selection.road)
         : _resolveOnlineEpisode(selection.episode, road: selection.road);
+  }
+
+  int get subtitleEpisode {
+    final selection=playbackEpisode;
+    final ref=resolveEpisode(selection);
+    if(ref==null)return selection.episode;
+    if(isOfflineMode)return ref.sortNumber??selection.episode;
+    return episodeOf(ref.displayTitle)??selection.episode;
   }
 
   int commentEpisodeForSelection(VideoEpisodeSelection selection) {

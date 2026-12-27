@@ -78,7 +78,7 @@ class _KoreanSettingsState extends State<KoreanSettings>{
         }),child:const Text('중국어 번역 테스트')),
         if(status.isNotEmpty)Padding(padding:const EdgeInsets.all(8),child:Text(status)),
         const Divider(),
-        ListTile(title:Text(Ko.key.isEmpty?'TMDB 연결 · 선택 사항':'TMDB 연결됨'),subtitle:const Text('등록하면 한글 검색어와 작품 원제를 TMDB로 보내 한국어 정보를 조회합니다. 정확히 일치하지 않으면 기기 내 번역을 사용합니다. 키는 이 기기의 키체인에 보관합니다.')),
+        ListTile(title:Text(Ko.key.isEmpty?'TMDB 연결 · 선택 사항':'TMDB 연결됨'),subtitle:const Text('등록하면 한글 검색어와 작품 원제를 TMDB로 보내 한국어 정보를 조회합니다. 한국어 등록명이 없으면 기기 번역과 원제를 함께 표시합니다. 소개는 기기 번역으로 보완합니다. 키는 이 기기의 키체인에 보관합니다.')),
         TextField(controller:token,obscureText:true,enableSuggestions:false,autocorrect:false,
           decoration:InputDecoration(labelText:'API 읽기 액세스 토큰 또는 v3 키',border:const OutlineInputBorder(),suffixIcon:IconButton(tooltip:'붙여넣기',icon:const Icon(Icons.content_paste),onPressed:()=>pasteKey(token)))),
         const SizedBox(height:10),

@@ -1,3 +1,4 @@
+import 'package:kazumi/modules/bangumi/bangumi_item.dart';
 import 'package:kazumi/korean/ko.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -203,6 +204,7 @@ class _SourceSheetState extends State<SourceSheet> with KazumiDialogOwner {
             if (group.hasResults) firstResultSource ??= group.name;
           }
           return _SourceSheetView(
+            work: widget.infoController.bangumiItem,
             keyword: _keyword,
             groups: groupsByName.values.toList(),
             firstResultSource: firstResultSource,

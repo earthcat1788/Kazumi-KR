@@ -1378,7 +1378,7 @@ class _PlayerItemState extends State<PlayerItem>
                     Center(
                       key: _videoSurfaceKey,
                       child: PlayerItemSurface(
-                        work: videoPageController.bangumiItem, episode:videoPageController.playbackEpisode.episode,
+                        work: videoPageController.bangumiItem, episode:videoPageController.subtitleEpisode,
                         playerController: playerController,
                       ),
                     ),

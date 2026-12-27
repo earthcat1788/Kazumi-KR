@@ -1,0 +1,58 @@
+// Positive episode evidence only. A season number alone is never an episode.
+int? episodeOf(String text){
+  for(final re in [
+    RegExp(r's\d{1,2}[ ._-]*e(?:p)?[ ._-]*(\d{1,4})(?!\d)',caseSensitive:false),
+    RegExp(r'(?:\be(?:p(?:isode)?)?[ ._-]*|第\s*)(\d{1,4})(?!\d|[.][0-9])',caseSensitive:false),
+    RegExp(r'(?:^|[^0-9])(\d{1,4})\s*[화話集话]'),
+    RegExp(r'^(?:\[.*?\]\s*)?(\d{1,3})(?:\.(?:srt|ass|ssa|vtt|smi|sami))?$',caseSensitive:false),
+    RegExp(r'(?:\s-\s*|\[)(\d{1,3})(?:v\d+)?(?:\]|\s|\.|$)',caseSensitive:false),
+    RegExp(r'\b\d{1,2}x(\d{1,3})\b',caseSensitive:false),
+  ]){
+    final match=re.firstMatch(text.trim());
+    if(match!=null)return int.tryParse(match[1]!);
+  }
+  return null;
+}
+
+int? seasonOf(String text){
+  final m=RegExp(r'(?:\bs(?:eason)?[ ._-]*|第\s*)(\d{1,2})(?=[ ._-]*e\d|[ ._-]|季|期|$)|\b(\d{1,2})x\d{1,3}\b',caseSensitive:false).firstMatch(text);
+  return m==null?null:int.tryParse((m[1]??m[2])!);
+}
+
+typedef SubFile=({String path,String name,bool exact});
+List<SubFile> subFiles(Map row,int season,int episode,String lang,{bool movie=false}){
+  int? numOf(dynamic value)=>int.tryParse('$value');
+  final out=<SubFile>[];
+  final files=row['unpack_files'];
+  final parent=(row['release_name']??row['name']??'').toString();
+  final pack=row['full_season']==true||row['full_season']==1;
+  final first=numOf(row['episode_from']),last=numOf(row['episode_end']);
+  final range=first!=null&&last!=null&&last>first;
+  final children=!movie&&files is List&&files.isNotEmpty;
+  for(final file in children?(files as List):[row]){
+    if(file is! Map)continue;
+    final path=file['url']?.toString()??'';
+    if(!path.startsWith('/subtitle/')||path.contains('..'))continue;
+    final language=(file['language']??'').toString().toLowerCase();
+    if(language.isNotEmpty&&!(lang=='en'?['en','eng','english']:['ko','kor','korean','한국어']).contains(language))continue;
+    final fileName=(file['name']??'').toString();
+    final release=(file['release_name']??'').toString();
+    final label={if(children)parent,release,if(children||release.isEmpty)fileName}..remove('');
+    var exact=movie;
+    if(!movie){
+      final seasons=[numOf(file['season']),numOf(row['season']),seasonOf(fileName),seasonOf(release),seasonOf(parent)];
+      if(seasons.any((s)=>s!=null&&s!=season))continue;
+      if(!children&&(range||pack)){
+        if(range&&(episode<first||episode>last))continue;
+        label.add('시즌 묶음');
+      }else{
+        final numbers=[numOf(file['episode']),episodeOf(fileName),episodeOf(release),if(!children)first,if(!children)last].whereType<int>().where((n)=>n>0);
+        if(numbers.any((n)=>n!=episode))continue;
+        exact=numbers.isNotEmpty;
+        if(children&&!exact)continue;
+      }
+    }
+    out.add((path:path,name:label.isEmpty?path:label.join(' · '),exact:exact));
+  }
+  return out;
+}
