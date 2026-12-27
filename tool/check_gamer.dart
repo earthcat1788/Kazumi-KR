@@ -1,8 +1,13 @@
+import '../lib/request/apis/bili_comments.dart';
 import 'dart:io';
 import 'dart:convert';
 import '../lib/request/apis/gamer_data.dart';
 
 Future<void> main()async{
+  final bili=BiliComments.parse('<i><d p="1.5,4,25,255,0">A &amp; B</d><d p="x">bad</d></i>');
+  if(bili.single['m']!='A & B'||bili.single['p']!='1.5,4,255,[BiliBili]')throw StateError('Bili comments');
+  if(BiliComments.volumes([{'title':'SP','cid':11},{'title':'2','cid':45}])[2]!=45)throw StateError('Bili episode');
+  print('PASS Bilibili episode and XML');
   final index=jsonDecode(File('assets/statements/gamer.json').readAsStringSync())['items'];
   final sn=index['622288'][0] as int;
   if(sn!=149355||!index['622288'].contains('FX战士久留美'))throw StateError('FX mapping');

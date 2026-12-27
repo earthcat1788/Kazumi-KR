@@ -572,14 +572,14 @@ abstract class _VideoPageController with Store implements Disposable {
         } else {
           playerController.danmaku.applyUnavailableDanmakuLoad(result);
           if (result.isFailed) {
-            KazumiDialog.showToast(message: hasDandan?'화면 댓글 연결 실패 · 댓글 제공처에서 직접 검색해 보세요':'Gamer 조회 실패 · DanDanPlay 인증 정보 미등록');
+            KazumiDialog.showToast(message: hasDandan?'화면 댓글 연결 실패 · 댓글 제공처에서 직접 검색해 보세요':'Gamer·Bilibili 조회 실패 · DanDanPlay 인증 정보 미등록');
           }
         }
       }
     } catch (e) {
       if (session.isActive && danmakuSession.isActive) {
         playerController.danmaku.finishDanmakuLoad(disableDanmaku: true);
-        KazumiDialog.showToast(message: hasDandan?'화면 댓글 연결 실패 · 댓글 제공처에서 직접 검색해 보세요':'Gamer 조회 실패 · DanDanPlay 인증 정보 미등록');
+        KazumiDialog.showToast(message: hasDandan?'화면 댓글 연결 실패 · 댓글 제공처에서 직접 검색해 보세요':'Gamer·Bilibili 조회 실패 · DanDanPlay 인증 정보 미등록');
       }
       KazumiLogger().w('VideoPageController: failed to load danmaku', error: e);
     }

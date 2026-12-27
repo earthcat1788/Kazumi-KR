@@ -1,3 +1,4 @@
+import 'bili_comments.dart';
 import 'dart:convert';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:kazumi/utils/dandan_credentials.dart';
@@ -16,12 +17,23 @@ class DanmakuApi {
 
   // Negative series IDs identify Gamer video SNs. Keep namespaces separate.
   static final _catalog=rootBundle.loadString('assets/statements/gamer.json')
-      .then((json)=>jsonDecode(json)['items'] as Map);
+      .then((json)=>jsonDecode(json) as Map);
+  static final _secondary=<int,int>{};
+  static bool _bili(int id)=>id<=-BiliComments.offset;
+  static Future<Map<int,int>> _episodes(int sn)=>sn>=BiliComments.offset?BiliComments.episodes(sn-BiliComments.offset):GamerData.episodes(sn);
   static final _fallback=<int,int>{};
 
   static Future<int> getDanDanBangumiIDByBgmBangumiID(int bgmBangumiID) async {
     int? first;
-    try{first=(await _catalog)['$bgmBangumiID']?[0] as int?;}catch(_){}
+    try{
+      final catalog=await _catalog;
+      first=catalog['items']['$bgmBangumiID']?[0] as int?;
+      final media=catalog['bili']['$bgmBangumiID']?[0] as int?;
+      if(media!=null){
+        if(first!=null)_secondary[first]=BiliComments.offset+media;
+        first??=BiliComments.offset+media;
+      }
+    }catch(_){}
     if(hasDandan){
       try{
         final id=await _lookup(bgmBangumiID);
@@ -49,9 +61,9 @@ class DanmakuApi {
     int bangumiID,
   ) async {
     if(bangumiID<0){
-      final eps=await GamerData.episodes(-bangumiID);
+      final eps=await _episodes(-bangumiID);
       return DanmakuEpisodeResponse(bangumiId:bangumiID,success:true,errorCode:0,errorMessage:'',
-        episodes:[for(final n in (eps.keys.toList()..sort()))DanmakuEpisode(episodeId:-eps[n]!,episodeTitle:'${n}화')]);
+        episodes:[for(final n in (eps.keys.toList()..sort()))DanmakuEpisode(episodeId:-eps[n]!-(_bili(bangumiID)?BiliComments.offset:0),episodeTitle:'${n}화')]);
     }
     final path = ApiEndpoints.dandanAPIInfo + bangumiID.toString();
     final endPoint = ApiEndpoints.dandanAPIDomain + path;
@@ -61,7 +73,7 @@ class DanmakuApi {
 
   // v2 episode search avoids the anime search's 25-result cap.
   // Fetch full episode lists separately; search results can truncate them.
-  static Future<DanmakuSearchResponse> searchAnimes(String title) async {
+  static Future<DanmakuSearchResponse> searchAnimes(String title,{int? currentId}) async {
     final results=<DanmakuSearchAnime>[];
     bool more=false;
     if(hasDandan){
@@ -76,9 +88,21 @@ class DanmakuApi {
     if(q.isNotEmpty){
       final seen=<int>{};
       try{
-        for(final row in (await _catalog).values.whereType<List>()){
-          if(row.skip(1).any((n)=>norm(n as String).contains(q))&&seen.add(row.first as int)){
-            results.add(DanmakuSearchAnime(animeId:-(row.first as int),animeTitle:row[1],typeDescription:'Gamer'));
+        final catalog=await _catalog;
+        for(final source in ['items','bili']){
+          final bili=source=='bili';
+          final rows=catalog[source] as Map;
+          final current=rows['$currentId'];
+          if(current is List){
+            final id=(current.first as int)+(bili?BiliComments.offset:0);
+            seen.add(id);
+            results.add(DanmakuSearchAnime(animeId:-id,animeTitle:current[1],typeDescription:bili?'Bilibili':'Gamer'));
+          }
+          for(final row in rows.values.whereType<List>()){
+          final id=(row.first as int)+(bili?BiliComments.offset:0);
+          if(row.skip(1).any((n)=>norm(n as String).contains(q))&&seen.add(id)){
+            results.add(DanmakuSearchAnime(animeId:-id,animeTitle:row[1],typeDescription:bili?'Bilibili':'Gamer'));
+          }
           }
         }
       }catch(_){if(results.isEmpty)rethrow;}
@@ -111,16 +135,23 @@ class DanmakuApi {
       }catch(_){if(first==null)rethrow;}
     }
     if(first==null||episode<1)return [];
-    final sn=episode==1?first:(await GamerData.episodes(first))[episode];
-    if(sn==null)return [];
-    return _gamerComments(sn);
+    for(final source in [first,if(_secondary.containsKey(first))_secondary[first]!]){
+      try{
+        final bili=source>=BiliComments.offset;
+        final sn=episode==1&&!bili?source:(await _episodes(source))[episode];
+        if(sn==null)continue;
+        final rows=await _gamerComments(sn+(bili?BiliComments.offset:0));
+        if(rows.isNotEmpty)return rows;
+      }catch(_){if(source!=first||!_secondary.containsKey(first))rethrow;}
+    }
+    return [];
   }
 
   static Future<List<DanmakuEntry>> getDanDanmakuByEpisodeID(int episodeID) =>
       episodeID<0?_gamerComments(-episodeID):_getComments(episodeID.toString());
 
   static Future<List<DanmakuEntry>> _gamerComments(int sn)async{
-    final rows=await GamerData.comments(sn);
+    final rows=sn>=BiliComments.offset?await BiliComments.comments(sn-BiliComments.offset):await GamerData.comments(sn);
     return rows.map(DanmakuEntry.fromJson).toList();
   }
 

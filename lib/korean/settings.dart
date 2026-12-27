@@ -1,3 +1,4 @@
+import 'cache_size.dart';
 import 'package:kazumi/utils/dandan_credentials.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
@@ -95,7 +96,7 @@ class _KoreanSettingsState extends State<KoreanSettings>{
         SwitchListTile(title:const Text('외부 한글 자막 자동 검색'),value:Ko.prefs?.getBool('ko.autoSearch')??false,
           subtitle:const Text('재생할 때 작품명과 회차를 곰랩 및 키를 등록한 사이트에 전송합니다. 한글 자막이 없으면 영어 자막을 검색합니다. 한 건만 정확히 일치하면 자동 적용하고 여러 건이면 목록을 보여 줍니다.'),
           onChanged:(v)=>Ko.change('autoSearch',v)),
-        const ListTile(title:Text('화면 댓글 · DanDanPlay / Gamer'),subtitle:Text('DanDanPlay 앱 인증 정보가 없으면 Gamer에서 회차별 댓글을 조회합니다. 작품 목록은 bangumi-data를 가공했습니다 (CC BY 4.0).')),
+        const ListTile(title:Text('화면 댓글 · DanDanPlay / Gamer / Bilibili'),subtitle:Text('DanDanPlay 앱 인증 정보가 없으면 Gamer와 Bilibili에서 회차별 댓글을 조회합니다. 작품 목록은 bangumi-data를 가공했습니다 (CC BY 4.0).')),
         const ServiceKey('dandanId','DanDanPlay App ID'),
         const ServiceKey('dandanSecret','DanDanPlay App Secret'),
         const ServiceKey('subdl','SubDL'),
@@ -103,6 +104,7 @@ class _KoreanSettingsState extends State<KoreanSettings>{
         const ServiceKey('subsource','SubSource'),
         const Text('씨네스트는 검색 페이지에서 직접 확인하세요. 자막 사이트별 로그인이나 다운로드 한도가 적용될 수 있습니다.'),
         const Divider(),
+        _CacheMeter(key:ValueKey(Ko.revision.value)),
         ListTile(title:const Text('한국어 콘텐츠 캐시 비우기'),subtitle:const Text('표지, 작품 정보, 번역문, 검색으로 받은 자막을 삭제합니다. 직접 연 자막 파일과 API 키, 시청 기록은 유지됩니다.'),trailing:const Icon(Icons.delete_outline),onTap:()async{
           final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('저장한 한국어 콘텐츠를 삭제할까요?'),actions:[
             TextButton(onPressed:()=>Navigator.pop(c),child:const Text('취소')),
@@ -163,4 +165,32 @@ class _KeyState extends State<ServiceKey>{
       if(note.isNotEmpty)Text(note),
     ]);
   }
+}
+
+class _CacheMeter extends StatefulWidget{
+  const _CacheMeter({super.key});
+  @override
+  State<_CacheMeter> createState()=>_CacheMeterState();
+}
+
+class _CacheMeterState extends State<_CacheMeter>{
+  Future<({int posters,int database})> read()async{
+    final box=LocalKo.box,folder=LocalKo.folder;
+    final path=box?.path;
+    if(box==null||folder==null||path==null)throw StateError('Cache unavailable');
+    await box.flush();
+    return measureCache(folder,path);
+  }
+  late var usage=read();
+  @override
+  Widget build(BuildContext context)=>FutureBuilder<({int posters,int database})>(
+    future:usage,builder:(context,state){
+      final data=state.data;
+      return ListTile(
+        title:Text(data==null?'한국어 콘텐츠 캐시':'한국어 콘텐츠 캐시 · ${formatCacheSize(data.posters+data.database)}'),
+        subtitle:Text(data==null?(state.hasError?'용량을 확인할 수 없습니다':'용량 계산 중…'):
+          '표지 ${formatCacheSize(data.posters)} · 작품 정보, 번역 및 자막 ${formatCacheSize(data.database)}'),
+        trailing:IconButton(tooltip:'용량 새로고침',icon:const Icon(Icons.refresh),
+          onPressed:state.connectionState==ConnectionState.waiting?null:()=>setState((){usage=read();})));
+    });
 }

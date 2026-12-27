@@ -158,7 +158,7 @@ class _DanmakuSourceSheetState extends State<_DanmakuSourceSheet> {
       }));
     }
     try {
-      final response = await DanmakuApi.searchAnimes(keyword);
+      final response = await DanmakuApi.searchAnimes(keyword,currentId:keyword==widget.initialKeyword.trim()?widget.bangumiId:null);
       if (!mounted) return;
       setState(() {
         _loading = false;
@@ -201,7 +201,7 @@ class _DanmakuSourceSheetState extends State<_DanmakuSourceSheet> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = anime.animeId<0?'Gamer 회차 목록을 가져오지 못했습니다':'DanDanPlay 회차를 불러오지 못했습니다';
+        _error = anime.animeId<0?'${anime.typeDescription} 회차 목록을 가져오지 못했습니다':'DanDanPlay 회차를 불러오지 못했습니다';
       });
     }
   }
