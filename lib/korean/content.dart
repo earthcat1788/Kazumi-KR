@@ -7,6 +7,7 @@ class LocalKo {
   static final _posters=<int,Future<File?>>{};
   static String hash(String value)=>sha256.convert(utf8.encode(value)).toString();
   static Future<void> open()async{
+    try{await SubtitleStore.open();}catch(_){}
     try{
       box=await Hive.openBox<String>('ko_content_v1');
       folder=Directory('${(await getApplicationSupportDirectory()).path}/ko_posters');

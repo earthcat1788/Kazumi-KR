@@ -1,3 +1,4 @@
+import 'subtitle_store.dart';
 import 'tmdb.dart';
 import 'dart:async';
 import 'dart:collection';

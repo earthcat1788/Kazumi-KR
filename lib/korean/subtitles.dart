@@ -1,3 +1,4 @@
+import 'subtitle_store.dart';
 import 'episode_match.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'dart:async';
@@ -16,6 +17,7 @@ import 'package:url_launcher/url_launcher.dart';
 part 'search.dart';
 part 'export.dart';
 part 'sync.dart';
+part 'imported.dart';
 part 'quick_translation.dart';
 part 'caption_translation.dart';
 
@@ -42,6 +44,10 @@ Future<void> showKoreanSubtitles(BuildContext context,Player? p,BangumiItem work
   final tracks=choices(p);
   final finder=_Finder(work,episode);
   final saved=_savedCaptions(finder);
+  final importKey=_importKey(work,episode);
+  final imported=await _Imported.read(importKey);
+  if(!context.mounted)return;
+  if(imported!=null)saved.insert(0,(label:'직접 추가 · ${imported.title}',suffix:'local',body:imported.text));
   final english=LocalKo.box?.get('en.${finder.cache}');
   final report=LocalKo.box?.get('report.${finder.cache}');
   final selection=await showModalBottomSheet<int>(context:context,useSafeArea:true,isScrollControlled:true,
@@ -62,7 +68,12 @@ Future<void> showKoreanSubtitles(BuildContext context,Player? p,BangumiItem work
         SwitchListTile(title:const Text('현재 자막을 한국어로 번역'),value:mode.value,
           subtitle:const Text('텍스트 자막만 지원 · 설정에서 원본 언어를 준비하세요.'),
           onChanged:(_)=>Navigator.pop(ctx,-3)),
-        ListTile(leading:const Icon(Icons.folder_open),title:const Text('자막 파일 열기'),subtitle:const Text('SRT, SMI, VTT, ASS, SSA · UTF-8 또는 CP949'),onTap:()=>Navigator.pop(ctx,-2)),
+        if(imported!=null)ListTile(leading:const Icon(Icons.bookmark_added_outlined),
+          title:Text(imported.title,maxLines:1,overflow:TextOverflow.ellipsis),
+          subtitle:Text('${episode}화에 저장됨 · 눌러서 다시 적용'),
+          trailing:IconButton(tooltip:'저장한 자막 삭제',icon:const Icon(Icons.delete_outline),onPressed:()=>Navigator.pop(ctx,-9)),
+          onTap:()=>Navigator.pop(ctx,-8)),
+        ListTile(leading:const Icon(Icons.folder_open),title:const Text('자막 파일 열기'),subtitle:const Text('이 회차에 자동 저장 · SRT, SMI, VTT, ASS, SSA'),onTap:()=>Navigator.pop(ctx,-2)),
         ListTile(title:const Text('자막 끄기'),onTap:()=>Navigator.pop(ctx,-1)),
         if(tracks.isEmpty)const ListTile(title:Text('선택 가능한 자막 트랙이 없습니다'),subtitle:Text('영상에 합쳐진 글자는 제거할 수 없습니다. 외부 한글 자막을 열어 보세요.')),
         for(int i=0;i<tracks.length;i++) ListTile(
@@ -74,6 +85,16 @@ Future<void> showKoreanSubtitles(BuildContext context,Player? p,BangumiItem work
   if(selection==null||!context.mounted)return;
   final messenger=ScaffoldMessenger.maybeOf(context);
   try{
+    if(selection==-9&&imported!=null){
+      final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
+        title:Text('${episode}화에 저장한 자막을 삭제할까요?'),
+        content:const Text('앱에 저장한 사본만 삭제합니다. 원본 파일과 현재 재생은 유지됩니다.'),
+        actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('취소')),
+          FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('삭제'))]));
+      if(ok==true)await SubtitleStore.remove(importKey);
+      return;
+    }
+    if(selection==-8&&imported!=null){await imported.apply(p);return;}
     if(selection==-7){await showSubtitleSync(context,p,work,episode);return;}
     if(selection==-6&&english!=null){await _quickTranslate(context,p,finder,english);return;}
     if(selection==-5){await _exportCaption(context,finder,saved);return;}
@@ -88,8 +109,14 @@ Future<void> showKoreanSubtitles(BuildContext context,Player? p,BangumiItem work
       if(!['srt','vtt','ass','ssa','smi','sami'].contains(f.extension?.toLowerCase())||f.size>5*1024*1024)throw const FormatException();
       final data=await decodeCaption(f.bytes??await File(f.path!).readAsBytes());
       if(data.trim().isEmpty||!context.mounted)return;
-      await p.setSubtitleTrack(SubtitleTrack.data(data,title:f.name));
-      mode.value=false;
+      final chosen=_Imported(f.name,data);
+      await chosen.apply(p);
+      try{
+        await chosen.save(importKey);
+        if(context.mounted)messenger?.showSnackBar(SnackBar(content:Text('${episode}화 자막 저장 완료 · 다음 재생 시 자동 적용')));
+      }catch(_){
+        if(context.mounted)messenger?.showSnackBar(const SnackBar(content:Text('현재 영상에 적용했지만 자막을 저장하지 못했습니다.')));
+      }
     }else if(selection==-3){
       if(!mode.value && ['no','auto'].contains(p.state.track.subtitle.id)){
         if(tracks.isEmpty)throw const FormatException();
@@ -115,16 +142,29 @@ class KoreanCaptions extends StatefulWidget{
 }
 class _CaptionState extends State<KoreanCaptions>{
   StreamSubscription<Tracks>? sub;
-  bool selected=false;
+  bool selected=false,restoring=true;
   @override
   void initState(){
     super.initState();
     sub=widget.player.stream.tracks.listen((_)=>choose());
-    WidgetsBinding.instance.addPostFrameCallback((_){
+    WidgetsBinding.instance.addPostFrameCallback((_)async{
       if(!mounted)return;
       _restoreDelay(widget.player,widget.work,widget.episode);
-      choose();
       final mode=modeOf(widget.player);
+      final saved=await _Imported.read(_importKey(widget.work,widget.episode));
+      if(!mounted)return;
+      restoring=false;
+      if(mode.manual)return;
+      if(saved!=null){
+        try{
+          await saved.apply(widget.player);
+          return;
+        }catch(_){
+          if(!mounted)return;
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(content:Text('저장한 자막을 불러오지 못했습니다. 한국어 자막 메뉴에서 다시 적용하세요.')));
+        }
+      }
+      choose();
       final id='${widget.work.id}.${widget.episode}';
       if(mode.attempted==id||Ko.prefs?.getBool('ko.autoSearch')!=true)return;
       Future.delayed(const Duration(milliseconds:1200),(){
@@ -138,7 +178,7 @@ class _CaptionState extends State<KoreanCaptions>{
   Future<void> choose()async{
     final p=widget.player;
     final mode=modeOf(p);
-    if(!mounted||selected||mode.manual||!Ko.enabled('subs'))return;
+    if(!mounted||restoring||selected||mode.manual||!Ko.enabled('subs'))return;
     final list=choices(p);
     if(list.isEmpty)return;
     final t=list.firstWhere((t)=>sourceCode(t)=='ko',orElse:()=>list.first);

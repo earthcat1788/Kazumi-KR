@@ -96,7 +96,7 @@ class _KoreanSettingsState extends State<KoreanSettings>{
         const ServiceKey('subsource','SubSource'),
         const Text('씨네스트는 검색 페이지에서 직접 확인하세요. 자막 사이트별 로그인이나 다운로드 한도가 적용될 수 있습니다.'),
         const Divider(),
-        ListTile(title:const Text('한국어 콘텐츠 캐시 비우기'),subtitle:const Text('표지, 작품 정보, 번역문, 저장한 자막을 삭제합니다. API 키와 시청 기록은 유지됩니다.'),trailing:const Icon(Icons.delete_outline),onTap:()async{
+        ListTile(title:const Text('한국어 콘텐츠 캐시 비우기'),subtitle:const Text('표지, 작품 정보, 번역문, 검색으로 받은 자막을 삭제합니다. 직접 연 자막 파일과 API 키, 시청 기록은 유지됩니다.'),trailing:const Icon(Icons.delete_outline),onTap:()async{
           final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('저장한 한국어 콘텐츠를 삭제할까요?'),actions:[
             TextButton(onPressed:()=>Navigator.pop(c),child:const Text('취소')),
             TextButton(onPressed:()=>Navigator.pop(c,true),child:const Text('삭제'))]));

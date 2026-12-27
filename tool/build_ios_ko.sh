@@ -10,6 +10,7 @@ flutter --version
 bash tool/prepare_font.sh
 flutter pub get
 dart tool/check_korean_metadata.dart
+dart tool/check_subtitle_store.dart
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
 dart analyze --no-fatal-warnings lib/korean 2>&1 | grep 'error -' || true
