@@ -1,3 +1,4 @@
+import 'package:kazumi/korean/ko.dart' show TitleService;
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
@@ -176,7 +177,7 @@ class DownloadRecordTile extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                record.bangumiName,
+                (TitleService.saved(record.bangumiId) ?? record.bangumiName),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: text.titleMedium?.copyWith(

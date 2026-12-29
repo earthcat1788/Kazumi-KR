@@ -15,6 +15,7 @@ python3 tool/gamer_index.py
 dart tool/check_gamer.dart
 dart tool/check_cache.dart
 dart tool/check_korean_metadata.dart
+dart tool/check_titles.dart
 dart tool/check_subtitle_store.dart
 dart tool/check_subdl.dart
 stage="$(mktemp -d)"
@@ -32,6 +33,8 @@ mkdir "$stage/Payload"
 ditto build/ios/iphoneos/Runner.app "$stage/Payload/Runner.app"
 assets="$stage/Payload/Runner.app/Frameworks/App.framework/flutter_assets"
 test -s "$assets/assets/fonts/NotoSansCJKkr-Regular.otf"
+test -s "$assets/assets/statements/ko_titles.json"
+test -s "$assets/assets/statements/ko_index.json"
 grep -q 'NotoSansCJKkr' "$assets/FontManifest.json"
 grep -q '사용하기 전에' "$assets/assets/statements/statements.txt"
 out="$PWD/build/Kazumi_2.5.2_KO_unsigned.ipa"

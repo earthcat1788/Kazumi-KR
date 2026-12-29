@@ -62,7 +62,7 @@ Future<void> showKoreanSubtitles(BuildContext context,Player? p,BangumiItem work
         const ListTile(title:Text('한국어 자막',style:TextStyle(fontWeight:FontWeight.bold))),
         ListTile(leading:const Icon(Icons.timer_outlined),title:const Text('자막 싱크 조절'),
           subtitle:Text('${_syncLabel(_syncValue(_syncKey(work,episode)))} · 회차별 자동 저장'),onTap:()=>Navigator.pop(ctx,-7)),
-        ListTile(leading:const Icon(Icons.travel_explore),title:const Text('외부 한글 자막 검색'),subtitle:Text('${work.name} · ${episode}화'),onTap:()=>Navigator.pop(ctx,-4)),
+        ListTile(leading:const Icon(Icons.travel_explore),title:const Text('외부 한글 자막 검색'),subtitle:Text('${TitleService.saved(work.id)??work.name} · ${episode}화'),onTap:()=>Navigator.pop(ctx,-4)),
         ListTile(leading:const Icon(Icons.link),title:const Text('SubDL 링크 붙여넣기'),
           subtitle:Text('자막 상세 페이지에서 ${episode}화 선택 · 한국어, 영어, 아랍어'),onTap:()=>Navigator.pop(ctx,-10)),
         if(arabic!=null)ListTile(leading:const Icon(Icons.translate),title:const Text('아랍어 자막 전체 번역'),

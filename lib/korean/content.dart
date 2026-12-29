@@ -13,9 +13,11 @@ class LocalKo {
       folder=Directory('${(await getApplicationSupportDirectory()).path}/ko_posters');
       await folder!.create(recursive:true);
     }catch(_){}
+    await TitleService.init();
   }
   static Future<void> clear()async{
     epoch++;
+    TitleService.reset();
     _posters.clear();
     await box?.clear();
     final dir=folder;

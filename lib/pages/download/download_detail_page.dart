@@ -1,3 +1,4 @@
+import 'package:kazumi/korean/ko.dart' show TitleService;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -198,7 +199,7 @@ class _DownloadDetailPageState extends State<DownloadDetailPage> {
             child: child,
           ),
         ),
-        child: Text(_record.bangumiName),
+        child: Text((TitleService.saved(_record.bangumiId) ?? _record.bangumiName)),
       );
 
   Widget _buildHeader() {
@@ -223,7 +224,7 @@ class _DownloadDetailPageState extends State<DownloadDetailPage> {
                     Semantics(
                       header: true,
                       child: Text(
-                        _record.bangumiName,
+                        (TitleService.saved(_record.bangumiId) ?? _record.bangumiName),
                         maxLines: 3,
                         overflow: TextOverflow.ellipsis,
                         style: text.headlineSmall

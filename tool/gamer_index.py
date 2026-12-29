@@ -1,6 +1,9 @@
 """Build a compact offline title index from bangumi-data (CC BY 4.0)."""
 import io, json, tarfile, urllib.request, subprocess
 from pathlib import Path
+from collections import defaultdict
+from title_index import add_title, save_titles
+rows=defaultdict(list)
 rev='719e1f51a25cfea3f440e170eeac5389ada4c5b3'
 output=Path('assets/statements/gamer.json')
 source=f'https://codeload.github.com/bangumi-data/bangumi-data/tar.gz/{rev}'
@@ -14,12 +17,14 @@ with tarfile.open(fileobj=io.BytesIO(blob),mode='r:gz') as archive:
             sites={s['site']:s.get('id') for s in (row.get('sites') or [])}
             if not str(sites.get('bangumi')).isdigit():continue
             bgm=str(sites['bangumi'])
+            add_title(rows, row, bgm)
             names=[row['title']]
             for lang in ['zh-Hans','zh-Hant','en','ko']:
                 names.extend((row.get('titleTranslate') or {}).get(lang) or [])
             for site,dest in [('gamer',items),('bilibili',bili)]:
                 if str(sites.get(site)).isdigit() and int(sites[site])>0:
                     dest[bgm]=[int(sites[site]),*dict.fromkeys(n for n in names if isinstance(n,str) and n)]
+save_titles(rows, rev)
 # Gamer uses distinct IDs for its ACG catalog, broadcast series and episode.
 # Store series IDs only when the catalog links them unambiguously.
 import time

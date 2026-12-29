@@ -1,10 +1,25 @@
 # Kazumi 2.5.2 한국어판 소스
 
-2026년 12월 29일 수정. [원본 태그](https://github.com/Predidit/Kazumi/tree/2.5.2)의 커밋 6e894bedd02c73e99e92dfcc17101af613dbc485을 기반으로 한 비공식 한국어판입니다. 원저작자 Predidit 및 Kazumi 기여자의 GPL-3.0 라이선스를 따릅니다. 원본 IPA는 수정하지 않았습니다. 앱과 글꼴의 라이선스는 LICENSE와 licenses/NotoSansCJKkr-OFL.txt에서 확인할 수 있습니다.
+2026년 12월 30일 수정. [원본 태그](https://github.com/Predidit/Kazumi/tree/2.5.2)의 커밋 6e894bedd02c73e99e92dfcc17101af613dbc485을 기반으로 한 비공식 한국어판입니다. 원저작자 Predidit 및 Kazumi 기여자의 GPL-3.0 라이선스를 따릅니다. 원본 IPA는 수정하지 않았습니다. 앱과 글꼴의 라이선스는 LICENSE와 licenses/NotoSansCJKkr-OFL.txt에서 확인할 수 있습니다.
+
+## Korean titles
+
+### 한국어 작품명 · v1.7 (20520)
+
+설정 → 한국어 콘텐츠 → 한국어 작품명에서 현재 목록 버전과 연결 상태를 확인할 수 있습니다. 작품 상세에서 제목을 누르면 전체 제목, 원제와 출처가 표시됩니다. 길게 누르면 직접 수정할 수 있고 ‘자동으로 되돌리기’로 취소할 수 있습니다. 사용자 지정 제목은 목록 업데이트나 콘텐츠 캐시 삭제로 바뀌지 않습니다.
+
+- 개인 키 없이 한글판 내장 목록, GitHub 목록 업데이트, 애니시아 공개 편성표와 Bangumi의 한국어 별칭을 사용할 수 있습니다. 한글판 목록은 국내 방영명과 통용명을 포함하며 모든 작품의 정식 수입명을 보장하지는 않습니다. 한글판 목록과 애니시아는 앱 시작 시 하루 한 번 확인합니다. 끄거나 ‘지금 업데이트’로 직접 갱신할 수 있습니다. 외부 장애 시 마지막으로 저장한 목록을 유지합니다.
+- 한글판 목록에는 Bangumi 작품 번호를 사용합니다. 애니시아는 요일별 편성표와 신작 정보를 받아 기기에서 원제, 방영일과 공식 사이트로 대조합니다. 한 작품으로 좁혀지지 않으면 적용하지 않습니다. 이 두 서비스에 검색어나 시청 기록을 전송하지 않습니다.
+- TMDB는 개인 키가 필요합니다. 등록한 경우 [bangumi-data](https://github.com/bangumi-data/bangumi-data)에서 추출한 TV·시즌·영화 ID로 먼저 조회하고 연결 정보가 없으면 이름을 검색합니다. 한글판 목록 다음에 TMDB, 애니시아, 한국어 별칭, 선택한 위키백과 순으로 확인합니다. 위키백과는 원제를 전송합니다. 작품명 기계번역을 끄면 한국어 이름이 없을 때 원제를 표시합니다. 줄거리와 자막 설정에는 영향을 주지 않습니다.
+- 출처는 [애니시아 편성표 API](https://github.com/anissia-net/anissia/blob/master/docs/anime_schdule.md), [bangumi-data](https://github.com/bangumi-data/bangumi-data/tree/719e1f51a25cfea3f440e170eeac5389ada4c5b3)입니다. ID와 원제, 첫 방영일, 사이트를 추출해 가공한 색인은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)으로 제공합니다. [니아 리스톤 국내 표기](https://news.aniplustv.com/news/1184)와 [분기별 공개작 안내](https://help.laftel.net/hc/ko/articles/17827183622159)를 대조했습니다.
+
+### 목록 관리
+
+[작품명 목록](assets/statements/ko_titles.json)의 titles에 Bangumi 번호와 제목을 기록하고 검색에 쓸 약칭은 aliases에 추가합니다. 배포할 때마다 revision을 1 올리고 기존 항목을 포함한 전체 목록을 main에 저장하세요. 앱은 형식 1의 새 버전만 적용합니다. 시즌별로 서로 다른 Bangumi 번호를 사용하며 외부 API 키와 사용자 정보는 목록에 넣지 않습니다. ID 색인은 빌드 중 tool/gamer_index.py가 생성합니다. 로컬 개발 시 이 스크립트를 실행한 뒤 dart tool/check_titles.dart로 검증할 수 있습니다.
 
 ## 한글판 업데이트
 
-앱의 자동 및 수동 업데이트 확인은 [Kazumi-KR 최신 정식 릴리즈](https://github.com/earthcat1788/Kazumi-KR/releases/latest)를 사용합니다. 같은 버전의 수정판은 태그에 빌드 번호를 넣으세요(예시 `v2.5.2-20519`). 별칭 태그를 사용하면 릴리즈 본문에 `버전: 2.5.2 (20519)`를 별도 줄에 표시하세요. 빌드 번호는 pubspec.yaml과 ApiEndpoints.krBuild를 함께 갱신합니다.
+앱의 자동 및 수동 업데이트 확인은 [Kazumi-KR 최신 정식 릴리즈](https://github.com/earthcat1788/Kazumi-KR/releases/latest)를 사용합니다. 같은 버전의 수정판은 태그에 빌드 번호를 넣으세요(예시 `v2.5.2-20520`). 별칭 태그를 사용하면 릴리즈 본문에 `버전: 2.5.2 (20520)`를 별도 줄에 표시하세요. 빌드 번호는 pubspec.yaml과 ApiEndpoints.krBuild를 함께 갱신합니다.
 
 ## 변경 사항
 

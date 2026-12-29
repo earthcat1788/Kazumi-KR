@@ -1,4 +1,6 @@
+import 'title_catalog.dart';
 part 'series.dart';
+part 'direct_title.dart';
 typedef TmdbFetch = Future<Map<String,dynamic>> Function(String path, Map<String,dynamic> params);
 
 class KoreanMetadata {

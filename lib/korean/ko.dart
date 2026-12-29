@@ -1,6 +1,7 @@
 import 'package:kazumi/utils/dandan_credentials.dart';
 import 'subtitle_store.dart';
 import 'tmdb.dart';
+import 'title_catalog.dart';
 import 'dart:async';
 import 'dart:collection';
 import 'package:flutter/material.dart';
@@ -18,6 +19,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:kazumi/utils/ko_labels.dart';
 part 'content.dart';
 part 'titles.dart';
+part 'title_service.dart';
 
 class Ko {
   static final keys=<String,String>{};
@@ -69,6 +71,9 @@ class Ko {
   static Future<void> change(String name,bool value) async {
     await prefs?.setBool('ko.$name', value);
     refresh();
+    if(value && enabled('metadata') && const {'anissia','catalogUpdates','metadata'}.contains(name)) {
+      unawaited(TitleService.refresh());
+    }
   }
   static void refresh(){
     LocalKo._posters.clear();
@@ -138,8 +143,8 @@ class Ko {
   static String normalize(String s)=>KoreanMetadata.normalize(s);
   static Future<Map<String,String>> metadata(BangumiItem item){
     if(item.id<=0)return Future.value({});
-    final id='${item.id}|${item.name}|${item.airDate}';
-    final cacheId='tmdb.${item.id}';
+    final id='${item.id}|${item.name}|${item.airDate}|${item.alias.join('|')}';
+    final cacheId='tmdb.v4.${item.id}';
     if(_titles.length>=350&&!_titles.containsKey(id))_titles.remove(_titles.keys.first);
     return _titles.putIfAbsent(id,()async{
       final generation=revision.value;
@@ -158,25 +163,50 @@ class Ko {
         if(generation!=revision.value||token!=key)throw StateError('Changed settings');
         return request(path,token,params);
       }
-      final result=await KoreanMetadata.load(id:item.id,name:item.name,year:year,
-        aliases:[...item.alias,item.nameCn],cached:cached,fetch:token.isEmpty?null:get);
+      final link=TitleService.links[item.id];
+      final direct=link?.id!=null;
+      final result=direct
+          ? await LinkedTitle.resolve(link!,item.name,cached,token.isEmpty?null:get)
+          : await KoreanMetadata.load(id:item.id,name:item.name,year:year,
+              aliases:[...item.alias,item.nameCn],cached:cached,fetch:token.isEmpty?null:get);
       if(generation!=revision.value)return result;
       final series=SeriesName.parse(item.name);
       if(result['tmdb']==null&&series.number!=null&&token.isNotEmpty){
         try{result.addAll(await series.lookup(get,year));}catch(_){}
       }
-      if(result['tmdb']!=null&&token.isNotEmpty&&generation==revision.value)LocalKo.put(cacheId,jsonEncode(result));
-      final custom=prefs?.getString('ko.customTitle.${item.id}');
+      if(generation!=revision.value)return result;
+      if(result['tmdb']!=null&&token.isNotEmpty)LocalKo.put(cacheId,jsonEncode(result));
+      final custom=TitleService.local(item.id);
+      final catalog=TitleService.pack.titles[item.id];
+      final air=TitleService.schedule(item.id);
+      void use(String title,String source){
+        result['title']=title;
+        result['titleSource']=source;
+      }
       if(custom!=null){
-        result['title']=custom;
+        use(custom,'직접 수정');
+      }else if(catalog!=null){
+        use(catalog,'Kazumi-KR 작품명 목록');
       }else if(series.base=='ぐらんぶる'&&(series.number!=null||year==2018)){
-        result['title']=series.format('그랑블루');
-      }else if(result['title']==null){
-        String? alias=series.koreanAlias(item.alias);
-        if(alias==null&&prefs?.getBool('ko.wiki')==true){
-          try{alias=await TitleFallback.wiki(series);}catch(_){}
+        use(series.format('그랑블루'),'Kazumi-KR 작품명 목록');
+      }else if(result['title']!=null){
+        result['titleSource']=direct?'TMDB · 작품 ID 연결':'TMDB · 제목 검색';
+      }else if(air!=null){
+        use(air,'애니시아 편성표');
+      }else{
+        final alias=series.koreanAlias(item.alias);
+        if(alias!=null){
+          use(alias,'Bangumi 한국어 별칭');
+        }else if(prefs?.getBool('ko.wiki')==true){
+          try{
+            final wiki=await TitleFallback.wiki(series);
+            if(wiki!=null)use(wiki,'위키백과');
+          }catch(_){}
         }
-        if(alias!=null)result['title']=alias;
+      }
+      if(item.id==2567 && result['summary']==null){
+        result['summary']=KoreanMetadata.ichizon['summary']!;
+        result['localSummary']='true';
       }
       if(generation!=revision.value)return result;
       final title=result['title'];
@@ -184,18 +214,23 @@ class Ko {
         LocalKo.put('lookup.${normalize(title)}',jsonEncode({item.nameCn,item.name}.where((s)=>s.trim().isNotEmpty).toList()));
       }
 
-      if(!KoreanMetadata.complete(result)||result.containsKey('localSummary')){
-        Timer(const Duration(minutes:5),(){if(generation==revision.value)_titles.remove(id);});
+      if(!KoreanMetadata.complete(result)||result.containsKey('localSummary')||result.containsKey('mapping')){
+        Timer(KoreanMetadata.complete(result)?const Duration(hours:12):const Duration(minutes:5),(){if(generation==revision.value)_titles.remove(id);});
       }
       return result;
     });
   }
   static Future<String> resolve(BangumiItem item,String field,String raw)async{
+    if(field=='title'){
+      final known=TitleService.preferred(item.id);
+      if(known!=null)return known;
+    }
     final data=await metadata(item);
     if(field=='title'){
       final source=KoreanMetadata.displayTitle(data,item.name,raw);
       if(data.containsKey('title')||RegExp('[가-힣]').hasMatch(source))return source;
-      final translated=await translate(source);
+      if(!enabled('machineTitle'))return source;
+      final translated=await translate(source,code:RegExp('[ぁ-ヿ]').hasMatch(source)?'ja':'');
       return KoreanMetadata.displayTitle(data,item.name,raw,translated:translated);
     }
     if(data.containsKey(field))return data[field]!;
@@ -234,7 +269,7 @@ class KoreanText extends StatelessWidget {
       final request=item==null?Ko.translate(plain,comment:true):Ko.resolve(item!,summary?'summary':'title',original);
       return FutureBuilder<String>(key:ValueKey((version,original,item?.id)),future:request,
         builder:(context,snap){
-          final value=snap.data??(item?.id==2567?KoreanMetadata.ichizon[summary?'summary':'title']:null);
+          final value=snap.data??(item!=null&&!summary?TitleService.preferred(item!.id):null)??(item?.id==2567?KoreanMetadata.ichizon[summary?'summary':'title']:null);
           if(item!=null&&!summary)return builder(value??KoreanMetadata.displayTitle({},item!.name,original));
           if(value==null||value==plain||value==original||value.trim().isEmpty)return builder(original);
           if(item!=null)return builder(value);

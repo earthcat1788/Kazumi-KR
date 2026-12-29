@@ -4,7 +4,8 @@ typedef _Hit=({String site,String name,bool exact,Future<Uint8List> Function() f
 
 class _Finder {
   final BangumiItem item;
-  final int episode;
+  final int _localEpisode;
+  int get episode => _localEpisode + (TitleService.firstEpisode(item.id) ?? 1) - 1;
   final bool english;
   bool arabic=false;
   String? mobilePage;
@@ -30,11 +31,11 @@ class _Finder {
       }),
     ]);
   }
-  _Finder(this.item,this.episode,{this.english=false});
+  _Finder(this.item,this._localEpisode,{this.english=false});
   String en='';
   String get lang=>english?'en':'ko';
   String get label=>english?'영어':'한글';
-  Set<String> get titles=>{if(english)en,ko,title,en,item.nameCn}..remove('');
+  Set<String> get titles=>{if(english)en,ko,title,en,item.nameCn,...?TitleService.pack.aliases[item.id]}..remove('');
   String get storage=>english?'en.$cache':cache;
   bool closed=false;
   final ids=<String>{};
@@ -59,12 +60,14 @@ class _Finder {
   ].join('\n\n');
   final dio=Dio(BaseOptions(connectTimeout:const Duration(seconds:6),receiveTimeout:const Duration(seconds:12),followRedirects:false));
   late String title=item.name.trim().isEmpty?item.nameCn:item.name;
-  late String ko=title;
-  late int season=seasonOf(title)??int.tryParse(RegExp(r'(?:第|season\s*)(\d+)',caseSensitive:false).firstMatch(title)?.group(1)??'')??1;
+  late String ko=TitleService.saved(item.id)??title;
+  late final int season=TitleService.season(item.id)??seasonOf(title)??int.tryParse(RegExp(r'(?:第|season\s*)(\d+)',caseSensitive:false).firstMatch(title)?.group(1)??'')??1;
   bool movie=false;
   String? tmdb;
-  String get cache=>'sub.${item.id}.$season.$episode';
-  String get phrase=>english?'${en.isEmpty?title:en} ${movie?"":code} English subtitles':movie?'$title 한글자막':'$title ${episode}화 한글자막';
+  // Keep existing per-Bangumi storage keys when correcting remote numbering.
+  late final int _storageSeason=seasonOf(title)??int.tryParse(RegExp(r'(?:第|season\s*)(\d+)',caseSensitive:false).firstMatch(title)?.group(1)??'')??1;
+  String get cache=>'sub.${item.id}.$_storageSeason.$_localEpisode';
+  String get phrase=>english?'${en.isEmpty?title:en} ${movie?"":code} English subtitles':movie?'$ko 한글자막':'$ko ${episode}화 한글자막';
   String get code=>'S${season.toString().padLeft(2,"0")}E${episode.toString().padLeft(2,"0")}';
   bool match(String name){
     final t=Ko.normalize(name);

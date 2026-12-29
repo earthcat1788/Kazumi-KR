@@ -132,8 +132,8 @@ class _CollectPosterCard extends StatelessWidget {
     final titleBlock = ExcludeSemantics(
       child: SizedBox(
         height: (metrics.scaler.scale(compact ? 13 : 14) * 2.7).ceilToDouble(),
-        child: Text(
-          title,
+        child: KoreanText(title,(resolved)=>Text(
+          resolved,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: theme.textTheme.bodyMedium?.copyWith(
@@ -141,7 +141,7 @@ class _CollectPosterCard extends StatelessWidget {
             height: 1.35,
             fontWeight: FontWeight.w600,
           ),
-        ),
+        ),item:item),
       ),
     );
     Widget detailLine(String text, {bool status = false}) => Text(
@@ -335,8 +335,8 @@ class _CollectListTile extends StatelessWidget {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(
-                                    title,
+                                  KoreanText(title,(resolved)=>Text(
+                                    resolved,
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
                                     style: theme.textTheme.titleMedium
@@ -344,7 +344,7 @@ class _CollectListTile extends StatelessWidget {
                                           fontWeight: FontWeight.w700,
                                           height: 1.35,
                                         ),
-                                  ),
+                                  ),item:item),
                                   if (metadata.isNotEmpty)
                                     Padding(
                                       padding: const EdgeInsets.only(top: 8),

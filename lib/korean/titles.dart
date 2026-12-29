@@ -16,7 +16,8 @@ class KoTitles {
 
   static Future<List<String>> queries(String input)async{
     if(!RegExp('[가-힣]').hasMatch(input))return [input];
-    final terms=<String>{};
+    final terms=<String>{...TitleService.search(input)};
+    if(terms.isNotEmpty)return {...terms,input}.toList();
     final normalized=Ko.normalize(input);
     final saved=LocalKo.box?.get('lookup.$normalized');
     if(saved!=null)terms.addAll(jsonDecode(saved).cast<String>());
@@ -95,13 +96,49 @@ class TitleFallback {
     return title==null?null:series.format(title);
   }
 
+  static Future<void> details(BuildContext context,BangumiItem item,String current)async{
+    final pending=Ko.metadata(item);
+    final original=item.name.isEmpty?item.nameCn:item.name;
+    final modify=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('작품명 정보'),scrollable:true,
+      content:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
+        SelectableText(current,style:Theme.of(ctx).textTheme.titleMedium),
+        if(original!=current)...[
+          const SizedBox(height:16),
+          Text('원제',style:Theme.of(ctx).textTheme.labelMedium),
+          SelectableText(original),
+        ],
+        const Divider(height:26),
+        FutureBuilder<Map<String,String>>(future:pending,builder:(context,snapshot){
+          final data=snapshot.data??const <String,String>{};
+          final source=!Ko.enabled('metadata')?'원문 표시 설정':
+            data['titleSource']??(snapshot.connectionState!=ConnectionState.done?'조회 중…':
+              current==original?'원문':'Apple 기기 번역');
+          return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Text('제목 출처  ·  $source'),
+            Text('Bangumi  ·  ${item.id}'),
+            if(data['tmdb']!=null)Text('TMDB  ·  ${data['kind']}/${data['tmdb']}'
+              "${data['season']==null?'':'  ·  시즌 ${data['season']}'}"),
+            if(data['firstEpisode']!=null)Text("시작 회차  ·  ${data['firstEpisode']}화"),
+          ]);
+        }),
+        const SizedBox(height:12),
+        const Text('제목을 길게 눌러 직접 수정할 수도 있습니다. 직접 입력한 제목이 가장 먼저 표시됩니다.'),
+      ]),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('닫기')),
+        if(item.id>0)FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('제목 수정')),
+      ]));
+    if(modify==true&&context.mounted)await edit(context,item,current);
+  }
+
   static Future<void> edit(BuildContext context,BangumiItem item,String current)async{
     if(item.id<=0)return;
     final key='ko.customTitle.${item.id}';
     var value=Ko.prefs?.getString(key)??'';
     final result=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(
       title:const Text('한국어 작품명 수정'),
-      content:TextFormField(initialValue:value,autofocus:true,maxLength:120,
+      content:TextFormField(initialValue:value,autofocus:true,maxLength:260,maxLines:4,
         decoration:InputDecoration(hintText:current,helperText:'이 작품에만 저장됩니다.'),
         onChanged:(v)=>value=v),
       actions:[

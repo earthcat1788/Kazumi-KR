@@ -364,6 +364,8 @@ class _InfoPageState extends State<InfoPage>
                       child: KoreanText(infoController.bangumiItem.nameCn == ''
                             ? infoController.bangumiItem.name
                             : infoController.bangumiItem.nameCn, (koTitle)=>GestureDetector(
+                        behavior:HitTestBehavior.opaque,
+                        onTap:()=>TitleFallback.details(context,infoController.bangumiItem,koTitle),
                         onLongPress:()=>TitleFallback.edit(context,infoController.bangumiItem,koTitle),
                         child:Text(koTitle),
                       ), item:infoController.bangumiItem),
