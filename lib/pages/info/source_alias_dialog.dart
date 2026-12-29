@@ -84,34 +84,19 @@ class _AliasPickerDialog extends StatefulWidget {
 }
 
 class _AliasPickerDialogState extends State<_AliasPickerDialog> {
-  void _confirmDelete(int index) {
-    KazumiDialog.show(
-      builder: (context) => AlertDialog(
-        title: const Text('삭제 확인'),
-        content: const Text('이 제목을 영구 삭제할까요? 복구할 수 없습니다?'),
-        actions: [
-          TextButton(
-            onPressed: KazumiDialog.dismiss,
-            child: Text(
-              '취소',
-              style: TextStyle(color: Theme.of(context).colorScheme.outline),
-            ),
-          ),
-          TextButton(
-            onPressed: () {
-              KazumiDialog.dismiss();
-              // Aliases are shared across source rules.
-              setState(() => widget.aliases.removeAt(index));
-              widget.onAliasesChanged();
-              if (widget.aliases.isEmpty) {
-                Navigator.of(this.context).pop();
-              }
-            },
-            child: const Text('확인'),
-          ),
-        ],
-      ),
+  Future<void> _confirmDelete(int index) async {
+    final confirmed = await showDestructiveConfirmDialog(
+      context,
+      icon: Icons.delete_outline_rounded,
+      title: '이 별칭을 삭제할까요?',
+      message: '「${widget.aliases[index]}」을 삭제합니다. 되돌릴 수 없습니다.',
+      confirmLabel: '삭제',
     );
+    if (!confirmed || !mounted) return;
+    // Aliases are shared across source rules.
+    setState(() => widget.aliases.removeAt(index));
+    widget.onAliasesChanged();
+    if (widget.aliases.isEmpty) Navigator.of(context).pop();
   }
 
   @override

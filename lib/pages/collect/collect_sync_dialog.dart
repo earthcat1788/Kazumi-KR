@@ -6,8 +6,6 @@ import 'package:kazumi/bean/widget/state_presentation.dart';
 import 'package:kazumi/modules/bangumi/sync_priority.dart';
 import 'package:kazumi/modules/collect/collect_sync_plan.dart';
 
-enum CollectSyncDestination { webDavSettings, bangumiSettings }
-
 enum CollectSyncStep {
   webDav('WebDAV 즐겨찾기', '기기와 클라우드의 즐겨찾기 병합', Icons.cloud_sync_rounded),
   bangumi('Bangumi 상태', '시청 상태 동기화', Icons.bookmarks_rounded),
@@ -18,11 +16,6 @@ enum CollectSyncStep {
   final String _title;
   final String _description;
   final IconData _icon;
-
-  CollectSyncDestination get _settings => switch (this) {
-        bangumi => CollectSyncDestination.bangumiSettings,
-        webDav || upload => CollectSyncDestination.webDavSettings,
-      };
 }
 
 typedef CollectSyncOperation = Future<bool> Function(
@@ -141,6 +134,8 @@ class _CollectSyncDialogState extends State<CollectSyncDialog> {
     setState(() => _phase = _SyncPhase.finished);
   }
 
+  void _openSettings() => Navigator.of(context).pop(true);
+
   String get _title {
     if (!widget.plan.canSync) return '즐겨찾기 동기화 켜기';
     if (_running) return '즐겨찾기 동기화 중';
@@ -233,9 +228,11 @@ class _CollectSyncDialogState extends State<CollectSyncDialog> {
                 const SizedBox(height: 24),
               ],
               if (!widget.plan.canSync) ...[
-                _setupRow(CollectSyncDestination.webDavSettings),
+                _setupRow('WebDAV', '서버 설정, 즐겨찾기 동기화 켜기', Icons.cloud_sync_rounded,
+                    first: true),
                 const SizedBox(height: splitListRowGap),
-                _setupRow(CollectSyncDestination.bangumiSettings),
+                _setupRow('Bangumi', '계정 연결, 상태 동기화 켜기', Icons.bookmarks_rounded,
+                    last: true),
               ] else ...[
                 for (var i = 0; i < _steps.length; i++) ...[
                   if (i > 0) const SizedBox(height: splitListRowGap),
@@ -283,25 +280,19 @@ class _CollectSyncDialogState extends State<CollectSyncDialog> {
     );
   }
 
-  Widget _setupRow(CollectSyncDestination destination) {
+  Widget _setupRow(
+    String title,
+    String description,
+    IconData icon, {
+    bool first = false,
+    bool last = false,
+  }) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final (title, description, icon) = switch (destination) {
-      CollectSyncDestination.webDavSettings => (
-          'WebDAV',
-          '서버 설정 후 즐겨찾기 동기화 켜기',
-          Icons.cloud_sync_rounded
-        ),
-      CollectSyncDestination.bangumiSettings => (
-          'Bangumi',
-          '계정 연결 후 상태 동기화 켜기',
-          Icons.bookmarks_rounded
-        ),
-    };
     return SplitListRow(
-      first: destination.index == 0,
-      last: destination.index == CollectSyncDestination.values.length - 1,
-      onTap: () => Navigator.of(context).pop(destination),
+      first: first,
+      last: last,
+      onTap: _openSettings,
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         leading: Icon(icon, color: colors.primary),
@@ -397,8 +388,7 @@ class _CollectSyncDialogState extends State<CollectSyncDialog> {
                           foregroundColor: colors.onErrorContainer,
                           minimumSize: const Size(48, 48),
                         ),
-                        onPressed: () =>
-                            Navigator.of(context).pop(state.step._settings),
+                        onPressed: _openSettings,
                         icon: const Icon(Icons.settings_rounded, size: 18),
                         label: const Text('설정 확인'),
                       ),

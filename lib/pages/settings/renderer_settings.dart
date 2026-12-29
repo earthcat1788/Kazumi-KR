@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:kazumi/bean/settings/settings_detail_scaffold.dart';
 import 'package:kazumi/services/storage/storage.dart';
 import 'package:kazumi/utils/constants.dart';
 import 'package:kazumi/bean/settings/settings_list.dart';
@@ -17,32 +16,29 @@ class _RendererSettingsState extends State<RendererSettings> {
 
   @override
   Widget build(BuildContext context) {
-    return SettingsDetailScaffold(
-      title: const Text('영상 렌더러'),
-      body: SettingsList(
-        sections: [
-          SettingsRadioSection<String>(
-            title: Text('원활한 재생을 위해 적합한 렌더러를 선택하세요'),
-            groupValue: _renderer,
-            onChanged: (String? value) {
-              if (value != null) {
-                GStorage.putSetting<String>(
-                    SettingsKeys.androidVideoRenderer, value);
-                setState(() {
-                  _renderer = value;
-                });
-              }
-            },
-            tiles: androidVideoRenderersList.entries
-                .map((e) => SettingsTile<String>.radioTile(
-                      title: Text(e.key),
-                      description: Text(e.value),
-                      radioValue: e.key,
-                    ))
-                .toList(),
-          ),
-        ],
-      ),
+    return SettingsListPage(
+      title: '영상 렌더러',
+      sections: [
+        SettingsRadioSection<String>(
+          groupValue: _renderer,
+          onChanged: (String? value) {
+            if (value != null) {
+              GStorage.putSetting<String>(
+                  SettingsKeys.androidVideoRenderer, value);
+              setState(() {
+                _renderer = value;
+              });
+            }
+          },
+          tiles: androidVideoRenderersList.entries
+              .map((e) => SettingsTile<String>.radioTile(
+                    title: Text(e.key),
+                    description: Text(e.value),
+                    radioValue: e.key,
+                  ))
+              .toList(),
+        ),
+      ],
     );
   }
 }

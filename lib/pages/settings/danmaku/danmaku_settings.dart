@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_modular/flutter_modular.dart';
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
-import 'package:kazumi/bean/settings/settings_detail_scaffold.dart';
 import 'package:kazumi/bean/settings/settings_list.dart';
 import 'package:kazumi/pages/settings/danmaku/danmaku_ch_convert_tile.dart';
 import 'package:kazumi/services/storage/storage.dart';
@@ -153,260 +152,237 @@ class _DanmakuSettingsPageState extends State<DanmakuSettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    return SettingsDetailScaffold(
-      title: const Text('화면 댓글 설정'),
-      body: SettingsList(
-        sections: [
-          SettingsSection(
-            title: Text('화면 댓글 제공처'),
-            tiles: [
-              SettingsTile.switchTile(
-                leading: Icons.live_tv_rounded,
-                onToggle: (value) async {
-                  danmakuBiliBiliSource = value ?? !danmakuBiliBiliSource;
-                  await GStorage.putSetting<bool>(
-                      SettingsKeys.danmakuBiliBiliSource,
-                      danmakuBiliBiliSource);
-                  setState(() {});
-                },
-                title: Text('BiliBili'),
-                initialValue: danmakuBiliBiliSource,
-              ),
-              SettingsTile.switchTile(
-                leading: Icons.sports_esports_rounded,
-                onToggle: (value) async {
-                  danmakuGamerSource = value ?? !danmakuGamerSource;
-                  await GStorage.putSetting<bool>(
-                      SettingsKeys.danmakuGamerSource, danmakuGamerSource);
-                  setState(() {});
-                },
-                title: Text('Gamer'),
-                initialValue: danmakuGamerSource,
-              ),
-              SettingsTile.switchTile(
-                leading: Icons.forum_rounded,
-                onToggle: (value) async {
-                  danmakuDanDanSource = value ?? !danmakuDanDanSource;
-                  await GStorage.putSetting<bool>(
-                      SettingsKeys.danmakuDanDanSource, danmakuDanDanSource);
-                  setState(() {});
-                },
-                title: Text('DandanPlay'),
-                initialValue: danmakuDanDanSource,
-              ),
-            ],
-          ),
-          SettingsSection(
-            title: Text('화면 댓글 차단'),
-            tiles: [
-              SettingsTile(
-                leading: Icons.block_rounded,
-                onPressed: (_) {
-                  context.pushNamed('/settings/danmaku/shield');
-                },
-                title: Text('키워드 차단'),
-              ),
-            ],
-          ),
-          SettingsSection(
-            title: Text('화면 댓글 표시'),
-            tiles: [
-              const DanmakuChConvertTile(),
-              SettingsSliderTile(
-                leading: Icons.crop_free_rounded,
-                title: Text('댓글 영역'),
-                value: defaultDanmakuArea,
-                min: 0,
-                max: 1,
-                divisions: 8,
-                valueLabel: '${(defaultDanmakuArea * 100).round()}%',
-                onChanged: updateDanmakuArea,
-              ),
-              SettingsSliderTile(
-                leading: Icons.timer_rounded,
-                title: Text('댓글 표시 시간'),
-                value: defaultDanmakuDuration,
-                min: 2,
-                max: 16,
-                divisions: 14,
-                valueLabel: '${defaultDanmakuDuration.round()} 초',
-                onChanged: (value) =>
-                    updateDanmakuDuration(value.roundToDouble()),
-              ),
-              SettingsSliderTile(
-                leading: Icons.format_line_spacing_rounded,
-                title: Text('댓글 줄 높이'),
-                value: defaultDanmakuLineHeight,
-                min: 0,
-                max: 3,
-                divisions: 30,
-                valueLabel: defaultDanmakuLineHeight.toStringAsFixed(1),
-                onChanged: (value) => updateDanmakuLineHeight(
-                    double.parse(value.toStringAsFixed(1))),
-              ),
-              SettingsTile.switchTile(
-                leading: Icons.speed_rounded,
-                onToggle: (value) async {
-                  danmakuFollowSpeed = value ?? !danmakuFollowSpeed;
-                  await GStorage.putSetting<bool>(
-                      SettingsKeys.danmakuFollowSpeed, danmakuFollowSpeed);
-                  setState(() {});
-                },
-                title: Text('댓글 속도를 재생 속도에 맞춤'),
-                description: Text('재생 속도에 따라 댓글 속도가 바뀝니다'),
-                initialValue: danmakuFollowSpeed,
-              ),
-              SettingsTile.switchTile(
-                leading: Icons.vertical_align_top_rounded,
-                onToggle: (value) async {
-                  danmakuTop = value ?? !danmakuTop;
-                  await GStorage.putSetting<bool>(
-                      SettingsKeys.danmakuTop, danmakuTop);
-                  setState(() {});
-                },
-                title: Text('상단 댓글'),
-                initialValue: danmakuTop,
-              ),
-              SettingsTile.switchTile(
-                leading: Icons.vertical_align_bottom_rounded,
-                onToggle: (value) async {
-                  danmakuBottom = value ?? !danmakuBottom;
-                  await GStorage.putSetting<bool>(
-                      SettingsKeys.danmakuBottom, danmakuBottom);
-                  setState(() {});
-                },
-                title: Text('하단 댓글'),
-                initialValue: danmakuBottom,
-              ),
-              SettingsTile.switchTile(
-                leading: Icons.swap_horiz_rounded,
-                onToggle: (value) async {
-                  danmakuScroll = value ?? !danmakuScroll;
-                  await GStorage.putSetting<bool>(
-                      SettingsKeys.danmakuScroll, danmakuScroll);
-                  setState(() {});
-                },
-                title: Text('흐르는 댓글'),
-                initialValue: danmakuScroll,
-              ),
-              SettingsTile.switchTile(
-                leading: Icons.layers_rounded,
-                onToggle: (value) async {
-                  danmakuMassive = value ?? !danmakuMassive;
-                  await GStorage.putSetting<bool>(
-                      SettingsKeys.danmakuMassive, danmakuMassive);
-                  setState(() {});
-                },
-                title: Text('대량 댓글'),
-                description: Text('댓글이 많을 때 겹쳐서 표시'),
-                initialValue: danmakuMassive,
-              ),
-              SettingsTile.switchTile(
-                leading: Icons.filter_alt_rounded,
-                onToggle: (value) async {
-                  danmakuDeduplication = value ?? !danmakuDeduplication;
-                  await GStorage.putSetting<bool>(
-                      SettingsKeys.danmakuDeduplication, danmakuDeduplication);
-                  setState(() {});
-                },
-                title: Text('중복 댓글 병합'),
-                description: Text('같은 내용이 많으면 하나로 합칩니다'),
-                initialValue: danmakuDeduplication,
-              ),
-              SettingsTile.switchTile(
-                leading: Icons.pause_circle_outline_rounded,
-                onToggle: (value) async {
-                  pauseOnDanmakuEdit = value ?? !pauseOnDanmakuEdit;
-                  await GStorage.putSetting<bool>(
-                      SettingsKeys.pauseOnDanmakuEdit, pauseOnDanmakuEdit);
-                  setState(() {});
-                },
-                title: Text('댓글 입력 중 일시 정지'),
-                description: Text('입력란을 누르면 정지하고 입력 후 재개합니다. 같이 보기에서는 적용되지 않습니다'),
-                initialValue: pauseOnDanmakuEdit,
-              ),
-            ],
-          ),
-          SettingsSection(
-            title: Text('댓글 스타일'),
-            tiles: [
-              SettingsTile.switchTile(
-                leading: Icons.border_color_rounded,
-                onToggle: (value) async {
-                  danmakuBorder = value ?? !danmakuBorder;
-                  await GStorage.putSetting<bool>(
-                      SettingsKeys.danmakuBorder, danmakuBorder);
-                  setState(() {});
-                },
-                title: Text('글자 외곽선'),
-                initialValue: danmakuBorder,
-              ),
-              SettingsSliderTile(
-                leading: Icons.line_weight_rounded,
-                title: Text('외곽선 두께'),
-                value: defaultdanmakuBorderSize,
-                min: 0.1,
-                max: 3,
-                divisions: 29,
-                valueLabel: defaultdanmakuBorderSize.toStringAsFixed(1),
-                onChanged: (value) => updateDanmakuBorderSize(
-                    double.parse(value.toStringAsFixed(1))),
-              ),
-              SettingsTile.switchTile(
-                leading: Icons.palette_rounded,
-                onToggle: (value) async {
-                  danmakuColor = value ?? !danmakuColor;
-                  await GStorage.putSetting<bool>(
-                      SettingsKeys.danmakuColor, danmakuColor);
-                  setState(() {});
-                },
-                title: Text('댓글 색상'),
-                initialValue: danmakuColor,
-              ),
-              SettingsSliderTile(
-                leading: Icons.format_size_rounded,
-                title: Text('글자 크기'),
-                value: defaultDanmakuFontSize,
-                min: 10,
-                max: 48,
-                valueLabel: '${defaultDanmakuFontSize.floor()}',
-                onChanged: (value) =>
-                    updateDanmakuFontSize(value.floorToDouble()),
-              ),
-              SettingsSliderTile(
-                leading: Icons.format_bold_rounded,
-                title: Text('글자 굵기'),
-                value: defaultDanmakuFontWeight.toDouble(),
-                min: 1,
-                max: 9,
-                divisions: 8,
-                valueLabel: '$defaultDanmakuFontWeight',
-                onChanged: (value) => updateDanmakuFontWeight(value.toInt()),
-              ),
-              SettingsSliderTile(
-                leading: Icons.opacity_rounded,
-                title: Text('댓글 불투명도'),
-                value: defaultDanmakuOpacity,
-                min: 0.1,
-                max: 1,
-                valueLabel: '${(defaultDanmakuOpacity * 100).round()}%',
-                onChanged: (value) => updateDanmakuOpacity(
-                    double.parse(value.toStringAsFixed(2))),
-              ),
-            ],
-          ),
-          SettingsSection(
-            tiles: [
-              SettingsTile(
-                leading: Icons.settings_backup_restore_rounded,
-                onPressed: (_) => resetDanmakuSettings(),
-                title: Text('설정 초기화'),
-                description: Text('화면 댓글 설정을 기본값으로 복원'),
-              ),
-            ],
-          ),
-        ],
-      ),
+    return SettingsListPage(
+      title: '화면 댓글',
+      onReset: resetDanmakuSettings,
+      sections: [
+        SettingsSection(
+          tiles: [
+            SettingsTile.switchTile(
+              onToggle: (value) async {
+                danmakuScroll = value ?? !danmakuScroll;
+                await GStorage.putSetting<bool>(
+                    SettingsKeys.danmakuScroll, danmakuScroll);
+                setState(() {});
+              },
+              title: const Text('흐르는 댓글'),
+              initialValue: danmakuScroll,
+            ),
+            SettingsTile.switchTile(
+              onToggle: (value) async {
+                danmakuTop = value ?? !danmakuTop;
+                await GStorage.putSetting<bool>(
+                    SettingsKeys.danmakuTop, danmakuTop);
+                setState(() {});
+              },
+              title: const Text('상단 댓글'),
+              initialValue: danmakuTop,
+            ),
+            SettingsTile.switchTile(
+              onToggle: (value) async {
+                danmakuBottom = value ?? !danmakuBottom;
+                await GStorage.putSetting<bool>(
+                    SettingsKeys.danmakuBottom, danmakuBottom);
+                setState(() {});
+              },
+              title: const Text('하단 댓글'),
+              initialValue: danmakuBottom,
+            ),
+            SettingsTile.switchTile(
+              onToggle: (value) async {
+                danmakuColor = value ?? !danmakuColor;
+                await GStorage.putSetting<bool>(
+                    SettingsKeys.danmakuColor, danmakuColor);
+                setState(() {});
+              },
+              title: const Text('색상 화면 댓글'),
+              initialValue: danmakuColor,
+            ),
+          ],
+        ),
+        SettingsSection(
+          title: const Text('제공처'),
+          tiles: [
+            SettingsTile.switchTile(
+              onToggle: (value) async {
+                danmakuBiliBiliSource = value ?? !danmakuBiliBiliSource;
+                await GStorage.putSetting<bool>(
+                    SettingsKeys.danmakuBiliBiliSource, danmakuBiliBiliSource);
+                setState(() {});
+              },
+              title: const Text('BiliBili'),
+              initialValue: danmakuBiliBiliSource,
+            ),
+            SettingsTile.switchTile(
+              onToggle: (value) async {
+                danmakuGamerSource = value ?? !danmakuGamerSource;
+                await GStorage.putSetting<bool>(
+                    SettingsKeys.danmakuGamerSource, danmakuGamerSource);
+                setState(() {});
+              },
+              title: const Text('Gamer'),
+              initialValue: danmakuGamerSource,
+            ),
+            SettingsTile.switchTile(
+              onToggle: (value) async {
+                danmakuDanDanSource = value ?? !danmakuDanDanSource;
+                await GStorage.putSetting<bool>(
+                    SettingsKeys.danmakuDanDanSource, danmakuDanDanSource);
+                setState(() {});
+              },
+              title: const Text('단단play'),
+              initialValue: danmakuDanDanSource,
+            ),
+            const DanmakuChConvertTile(),
+          ],
+        ),
+        SettingsSection(
+          title: const Text('필터'),
+          tiles: [
+            SettingsTile(
+              onPressed: (_) {
+                context.pushNamed('/settings/danmaku/shield');
+              },
+              title: const Text('키워드 차단'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+            ),
+            SettingsTile.switchTile(
+              onToggle: (value) async {
+                danmakuDeduplication = value ?? !danmakuDeduplication;
+                await GStorage.putSetting<bool>(
+                    SettingsKeys.danmakuDeduplication, danmakuDeduplication);
+                setState(() {});
+              },
+              title: const Text('중복 제거'),
+              description: const Text('같은 내용을 하나로 합칩니다'),
+              initialValue: danmakuDeduplication,
+            ),
+            SettingsTile.switchTile(
+              onToggle: (value) async {
+                danmakuMassive = value ?? !danmakuMassive;
+                await GStorage.putSetting<bool>(
+                    SettingsKeys.danmakuMassive, danmakuMassive);
+                setState(() {});
+              },
+              title: const Text('대량 댓글'),
+              description: const Text('너무 많으면 겹쳐서 표시합니다'),
+              initialValue: danmakuMassive,
+            ),
+          ],
+        ),
+        SettingsSection(
+          title: const Text('재생'),
+          tiles: [
+            SettingsTile.switchTile(
+              onToggle: (value) async {
+                danmakuFollowSpeed = value ?? !danmakuFollowSpeed;
+                await GStorage.putSetting<bool>(
+                    SettingsKeys.danmakuFollowSpeed, danmakuFollowSpeed);
+                setState(() {});
+              },
+              title: const Text('재생 속도에 맞춤'),
+              initialValue: danmakuFollowSpeed,
+            ),
+            SettingsTile.switchTile(
+              onToggle: (value) async {
+                pauseOnDanmakuEdit = value ?? !pauseOnDanmakuEdit;
+                await GStorage.putSetting<bool>(
+                    SettingsKeys.pauseOnDanmakuEdit, pauseOnDanmakuEdit);
+                setState(() {});
+              },
+              title: const Text('입력 중 재생 일시 정지'),
+              description: const Text('함께 보기 방에서는 적용되지 않습니다'),
+              initialValue: pauseOnDanmakuEdit,
+            ),
+          ],
+        ),
+        SettingsSection(
+          title: const Text('위치'),
+          tiles: [
+            SettingsSliderTile(
+              title: const Text('표시 영역'),
+              value: defaultDanmakuArea,
+              min: 0,
+              max: 1,
+              divisions: 8,
+              valueLabel: '${(defaultDanmakuArea * 100).round()}%',
+              onChanged: updateDanmakuArea,
+            ),
+            SettingsSliderTile(
+              title: const Text('표시 시간'),
+              value: defaultDanmakuDuration,
+              min: 2,
+              max: 16,
+              divisions: 14,
+              valueLabel: '${defaultDanmakuDuration.round()}초',
+              onChanged: (value) =>
+                  updateDanmakuDuration(value.roundToDouble()),
+            ),
+            SettingsSliderTile(
+              title: const Text('줄 높이'),
+              value: defaultDanmakuLineHeight,
+              min: 0,
+              max: 3,
+              divisions: 30,
+              valueLabel: defaultDanmakuLineHeight.toStringAsFixed(1),
+              onChanged: (value) => updateDanmakuLineHeight(
+                  double.parse(value.toStringAsFixed(1))),
+            ),
+          ],
+        ),
+        SettingsSection(
+          title: const Text('글자'),
+          tiles: [
+            SettingsTile.switchTile(
+              onToggle: (value) async {
+                danmakuBorder = value ?? !danmakuBorder;
+                await GStorage.putSetting<bool>(
+                    SettingsKeys.danmakuBorder, danmakuBorder);
+                setState(() {});
+              },
+              title: const Text('외곽선'),
+              initialValue: danmakuBorder,
+            ),
+            SettingsSliderTile(
+              title: const Text('외곽선 두께'),
+              value: defaultdanmakuBorderSize,
+              min: 0.1,
+              max: 3,
+              divisions: 29,
+              valueLabel: defaultdanmakuBorderSize.toStringAsFixed(1),
+              onChanged: (value) => updateDanmakuBorderSize(
+                  double.parse(value.toStringAsFixed(1))),
+            ),
+            SettingsSliderTile(
+              title: const Text('글자 크기'),
+              value: defaultDanmakuFontSize,
+              min: 10,
+              max: 48,
+              valueLabel: '${defaultDanmakuFontSize.floor()}',
+              onChanged: (value) =>
+                  updateDanmakuFontSize(value.floorToDouble()),
+            ),
+            SettingsSliderTile(
+              title: const Text('글자 굵기'),
+              value: defaultDanmakuFontWeight.toDouble(),
+              min: 1,
+              max: 9,
+              divisions: 8,
+              valueLabel: '$defaultDanmakuFontWeight',
+              onChanged: (value) => updateDanmakuFontWeight(value.toInt()),
+            ),
+            SettingsSliderTile(
+              title: const Text('불투명도'),
+              value: defaultDanmakuOpacity,
+              min: 0.1,
+              max: 1,
+              valueLabel: '${(defaultDanmakuOpacity * 100).round()}%',
+              onChanged: (value) =>
+                  updateDanmakuOpacity(double.parse(value.toStringAsFixed(2))),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

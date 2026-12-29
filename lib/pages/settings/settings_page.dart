@@ -23,15 +23,14 @@ class _SettingsCategory {
 }
 
 class _SettingsGroup {
-  const _SettingsGroup({required this.title, required this.categories});
+  const _SettingsGroup({this.title, required this.categories});
 
-  final String title;
+  final String? title;
   final List<_SettingsCategory> categories;
 }
 
 const List<_SettingsGroup> _settingsGroups = [
   _SettingsGroup(
-    title: '재생',
     categories: [
       _SettingsCategory(
         label: '한국어 콘텐츠',
@@ -46,13 +45,13 @@ const List<_SettingsGroup> _settingsGroups = [
         path: '/settings/player',
       ),
       _SettingsCategory(
-        label: '화면 댓글 설정',
-        description: '화면 댓글 제공처 및 표시 효과',
+        label: '화면 댓글',
+        description: '제공처 및 표시 효과',
         icon: Icons.subtitles_rounded,
         path: '/settings/danmaku',
       ),
       _SettingsCategory(
-        label: '조작 설정',
+        label: '조작',
         description: '플레이어 키 설정',
         icon: Icons.keyboard_rounded,
         path: '/settings/keyboard',
@@ -63,14 +62,14 @@ const List<_SettingsGroup> _settingsGroups = [
     title: '리소스',
     categories: [
       _SettingsCategory(
-        label: '규칙 관리',
+        label: '규칙',
         description: '영상 제공처 규칙',
         icon: Icons.extension_rounded,
         path: '/settings/plugin',
       ),
       _SettingsCategory(
-        label: '다운로드 설정',
-        description: '동시 다운로드 및 댓글 캐시',
+        label: '다운로드',
+        description: '동시 다운로드 수와 저장 위치',
         icon: Icons.downloading_rounded,
         path: '/settings/download-settings',
       ),
@@ -80,25 +79,25 @@ const List<_SettingsGroup> _settingsGroups = [
     title: '적용',
     categories: [
       _SettingsCategory(
-        label: '디자인 설정',
+        label: '디자인',
         description: '테마, 색상 및 글꼴',
         icon: Icons.palette_rounded,
         path: '/settings/theme',
       ),
       _SettingsCategory(
-        label: '화면 설정',
-        description: '시작 화면, 창 동작 및 표시 정보',
+        label: '인터페이스',
+        description: '시작 화면 및 표시 정보',
         icon: Icons.pages_rounded,
         path: '/settings/interface',
       ),
       _SettingsCategory(
-        label: '동기화 설정',
+        label: '동기화',
         description: '시청 상태 및 기기 간 동기화',
         icon: Icons.cloud_rounded,
         path: '/settings/sync',
       ),
       _SettingsCategory(
-        label: '네트워크 설정',
+        label: '네트워크',
         description: '접속 가속 및 프록시',
         icon: Icons.language_rounded,
         path: '/settings/proxy',
@@ -109,7 +108,7 @@ const List<_SettingsGroup> _settingsGroups = [
     title: '기타',
     categories: [
       _SettingsCategory(
-        label: '업데이트 설정',
+        label: '업데이트',
         description: '앱 및 규칙 업데이트',
         icon: Icons.update_rounded,
         path: '/settings/update',
@@ -139,10 +138,6 @@ bool _isWithinPath(String location, String path) =>
 String _categoryPath(String location) {
   if (location == '/settings') {
     return '/settings/player';
-  }
-  if (_isWithinPath(location, '/settings/bangumi') ||
-      _isWithinPath(location, '/settings/webdav')) {
-    return '/settings/sync';
   }
   for (final group in _settingsGroups) {
     for (final category in group.categories) {
@@ -215,9 +210,24 @@ class _SettingsPageState extends State<SettingsPage> {
     });
   }
 
-  void _goBack() {
-    if (_outletKey.currentState?.maybePop() ?? false) return;
-    _exitSettings();
+  /// Honors PopScope, unlike [RouterOutletState.maybePop].
+  NavigatorState? get _outletNavigator {
+    NavigatorState? navigator;
+    void visit(Element element) {
+      if (element case StatefulElement(state: final NavigatorState state)) {
+        navigator = state;
+      } else {
+        element.visitChildElements(visit);
+      }
+    }
+
+    _outletKey.currentContext?.visitChildElements(visit);
+    return navigator;
+  }
+
+  Future<void> _goBack() async {
+    if (await _outletNavigator?.maybePop() ?? false) return;
+    if (mounted) _exitSettings();
   }
 
   void _exitSettings() {
@@ -247,8 +257,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   width: wide ? 280 : 0,
                   child: Offstage(
                     offstage: !wide,
-                    child: _SettingsMenu(
-                      wide: true,
+                    child: _SettingsRail(
                       selectedPath: _selectedCategoryPath,
                       onSelect: _replaceCategory,
                     ),
@@ -290,30 +299,32 @@ class SettingsIndexPage extends StatelessWidget {
     if (SettingsPaneScope.of(context)?.embedded ?? false) {
       return const PlayerSettingsPage();
     }
-    return Scaffold(
-      appBar: SysAppBar(
-        title: const Text('설정'),
-        leading: BackButton(onPressed: () {
-          if (!context.maybePop()) context.navigate('/tab/my');
-        }),
-      ),
-      body: _SettingsMenu(
-        wide: false,
-        onSelect: (path) => _SettingsCategorySelected(path).dispatch(context),
-      ),
+    return SettingsListPage(
+      title: '설정',
+      sections: [
+        for (final group in _settingsGroups)
+          SettingsSection(
+            title: group.title == null ? null : Text(group.title!),
+            tiles: [
+              for (final category in group.categories)
+                SettingsCategoryTile(
+                  icon: category.icon,
+                  title: category.label,
+                  description: category.description,
+                  onTap: () =>
+                      _SettingsCategorySelected(category.path).dispatch(context),
+                ),
+            ],
+          ),
+      ],
     );
   }
 }
 
-class _SettingsMenu extends StatelessWidget {
-  const _SettingsMenu({
-    required this.wide,
-    this.selectedPath,
-    required this.onSelect,
-  });
+class _SettingsRail extends StatelessWidget {
+  const _SettingsRail({required this.selectedPath, required this.onSelect});
 
-  final bool wide;
-  final String? selectedPath;
+  final String selectedPath;
   final ValueChanged<String> onSelect;
 
   @override
@@ -321,38 +332,21 @@ class _SettingsMenu extends StatelessWidget {
     return ScrollConfiguration(
       behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
       child: ListView(
-        padding: wide
-            ? const EdgeInsets.fromLTRB(4, 0, 0, 12)
-            : const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        padding: const EdgeInsets.fromLTRB(4, 0, 0, 12),
         children: [
-          for (final group in _settingsGroups)
-            if (wide) ...[
+          for (final group in _settingsGroups) ...[
+            if (group.title != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(28, 16, 28, 8),
-                child: SectionHeader(title: Text(group.title)),
+                child: SectionHeader(title: Text(group.title!)),
               ),
-              for (final category in group.categories)
-                _RailDestination(
-                  category: category,
-                  selected: selectedPath == category.path,
-                  onTap: () => onSelect(category.path),
-                ),
-            ] else
-              Padding(
-                padding: const EdgeInsets.only(top: 16),
-                child: ContentSection.group(
-                  title: group.title,
-                  children: [
-                    for (final category in group.categories)
-                      SettingsCategoryTile(
-                        icon: category.icon,
-                        title: category.label,
-                        description: category.description,
-                        onTap: () => onSelect(category.path),
-                      ),
-                  ],
-                ),
+            for (final category in group.categories)
+              _RailDestination(
+                category: category,
+                selected: selectedPath == category.path,
+                onTap: () => onSelect(category.path),
               ),
+          ],
         ],
       ),
     );

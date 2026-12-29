@@ -8,9 +8,7 @@ import 'package:kazumi/services/network/rules_mirror.dart';
 import 'package:kazumi/services/storage/storage.dart';
 
 class NetworkMirrorSettings extends StatefulWidget {
-  const NetworkMirrorSettings({super.key, this.margin});
-
-  final EdgeInsetsGeometry? margin;
+  const NetworkMirrorSettings({super.key});
 
   @override
   State<NetworkMirrorSettings> createState() => _NetworkMirrorSettingsState();
@@ -19,11 +17,8 @@ class NetworkMirrorSettings extends StatefulWidget {
 class _NetworkMirrorSettingsState extends State<NetworkMirrorSettings> {
   @override
   Widget build(BuildContext context) => SettingsSection(
-    title: const Text('접속 가속'),
-    margin: widget.margin,
     tiles: [
       _tile(
-        icon: Icons.travel_explore_rounded,
         title: '작품 정보 가속',
         description: '작품 정보 및 댓글',
         current: BangumiAcceleration.current,
@@ -31,7 +26,6 @@ class _NetworkMirrorSettingsState extends State<NetworkMirrorSettings> {
         setting: SettingsKeys.bangumiAcceleration,
       ),
       _tile(
-        icon: Icons.extension_rounded,
         title: '규칙 저장소 가속',
         description: '규칙 다운로드 및 업데이트',
         current: RulesMirror.current,
@@ -39,7 +33,6 @@ class _NetworkMirrorSettingsState extends State<NetworkMirrorSettings> {
         setting: SettingsKeys.rulesMirror,
       ),
       _tile(
-        icon: Icons.image_rounded,
         title: '이미지 가속',
         description: '표지 및 프로필 사진',
         current: ImageAcceleration.current,
@@ -50,24 +43,20 @@ class _NetworkMirrorSettingsState extends State<NetworkMirrorSettings> {
   );
 
   SettingsTile _tile<T extends AccelerationMode>({
-    required IconData icon,
     required String title,
     required String description,
     required T current,
     required List<T> modes,
     required SettingKey<String> setting,
   }) => SettingsTile(
-    leading: icon,
     title: Text(title),
     description: Text(
       description,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
     ),
-    value: SizedBox(
-      width: 72,
-      child: Text(current.label, textAlign: TextAlign.center),
-    ),
+    value: Text(current.label),
+    trailing: const Icon(Icons.arrow_drop_down_rounded),
     onPressed: (context) async {
       final changed = await selectAccelerationMode(
         context,

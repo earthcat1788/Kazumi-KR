@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_displaymode/flutter_displaymode.dart';
 
 import 'package:kazumi/bean/settings/settings_list.dart';
-import 'package:kazumi/bean/settings/settings_detail_scaffold.dart';
 import 'package:kazumi/bean/widget/loading_indicator.dart';
 import 'package:kazumi/services/storage/storage.dart';
 
@@ -57,33 +56,31 @@ class _SetDisplayModeState extends State<SetDisplayMode> {
 
   @override
   Widget build(BuildContext context) {
-    return SettingsDetailScaffold(
-      title: const Text('화면 주사율 설정'),
-      body: (modes.isEmpty)
-          ? const LoadingIndicator()
-          : SettingsList(
-              sections: [
-                SettingsRadioSection<DisplayMode>(
-                  title: Text('적용되지 않았습니다? 앱을 다시 시작하세요'),
-                  groupValue: preferred,
-                  onChanged: (DisplayMode? newMode) async {
-                    await FlutterDisplayMode.setPreferredMode(newMode!);
-                    await Future<dynamic>.delayed(
-                      const Duration(milliseconds: 100),
-                    );
-                    await fetchAll();
-                  },
-                  tiles: modes
-                      .map((e) => SettingsTile<DisplayMode>.radioTile(
-                            radioValue: e,
-                            title: e == DisplayMode.auto
-                                ? Text('자동')
-                                : Text('$e${e == active ? " [시스템]" : ""}'),
-                          ))
-                      .toList(),
-                ),
-              ],
-            ),
+    return SettingsListPage(
+      title: '화면 주사율',
+      subtitle: '적용되지 않으면 앱을 다시 시작하세요',
+      sections: modes.isEmpty
+          ? const [Center(child: LoadingIndicator())]
+          : [
+              SettingsRadioSection<DisplayMode>(
+                groupValue: preferred,
+                onChanged: (DisplayMode? newMode) async {
+                  await FlutterDisplayMode.setPreferredMode(newMode!);
+                  await Future<dynamic>.delayed(
+                    const Duration(milliseconds: 100),
+                  );
+                  await fetchAll();
+                },
+                tiles: modes
+                    .map((e) => SettingsTile<DisplayMode>.radioTile(
+                          radioValue: e,
+                          title: e == DisplayMode.auto
+                              ? Text('자동')
+                              : Text('$e${e == active ? " [시스템]" : ""}'),
+                        ))
+                    .toList(),
+              ),
+            ],
     );
   }
 }

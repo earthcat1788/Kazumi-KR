@@ -48,9 +48,8 @@ class _DanmakuChConvertTileState extends State<DanmakuChConvertTile> {
           GStorage.getSetting(SettingsKeys.danmakuChConvert),
         );
         return SettingsDropdownTile<DanmakuChConvert>(
-          leading: Icons.translate_rounded,
           title: const Text('간체·번체 변환'),
-          description: const Text('다음에 온라인으로 댓글을 받을 때 적용됩니다. 캐시된 댓글은 기존 표기를 유지합니다'),
+          description: const Text('이미 캐시된 화면 댓글에는 적용되지 않습니다'),
           enabled: !_saving,
           value: mode,
           options: {

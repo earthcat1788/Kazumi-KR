@@ -43,7 +43,7 @@ class UpdateSourceStep extends StatelessWidget {
                 value: false,
                 selected: !useGithubUpdate,
               ),
-              const OnboardingHint(text: '변경 위치 · 〈설정 → 업데이트 설정〉에서 변경 가능.'),
+              const OnboardingHint(text: '변경 위치 · 「설정 → 업데이트」에서 변경 가능.'),
             ],
           ),
         ),

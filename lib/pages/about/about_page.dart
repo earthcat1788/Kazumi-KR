@@ -38,10 +38,11 @@ class AboutPage extends StatelessWidget {
                       url: ApiEndpoints.projectUrl,
                     ),
                     AboutLinkTile(
-                      icon: Icons.bug_report_rounded,
-                      title: '문제 신고',
-                      url: '${ApiEndpoints.sourceUrl}/issues',
+                      icon: Icons.translate_rounded,
+                      title: '한글패치 프로젝트',
+                      url: ApiEndpoints.krUrl,
                     ),
+                    IssueReportTile(),
                     AboutLinkTile(
                       icon: Icons.forum_rounded,
                       title: 'Telegram',
@@ -109,6 +110,10 @@ class _ProjectHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final embedded = SettingsPaneScope.of(context)?.embedded ?? false;
+    final nameStyle = embedded
+        ? theme.textTheme.headlineSmall
+        : theme.textTheme.displayMedium;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       child: Column(
@@ -118,7 +123,7 @@ class _ProjectHeader extends StatelessWidget {
             header: true,
             child: Text(
               'Kazumi',
-              style: theme.textTheme.displayMedium?.copyWith(
+              style: nameStyle?.copyWith(
                 color: colors.primary,
                 fontWeight: FontWeight.w600,
               ),
@@ -126,7 +131,7 @@ class _ProjectHeader extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            ApiEndpoints.version,
+            '${ApiEndpoints.version} (${ApiEndpoints.krBuild})',
             style: theme.textTheme.bodyMedium?.copyWith(
               color: colors.onSurfaceVariant,
             ),
@@ -147,7 +152,7 @@ class _ProjectHeader extends StatelessWidget {
                 style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                 onPressed: () => openAboutLink(
                   context,
-                  '${ApiEndpoints.sourceUrl}/releases',
+                  ApiEndpoints.krReleases,
                 ),
                 child: const Text('변경 내역'),
               ),

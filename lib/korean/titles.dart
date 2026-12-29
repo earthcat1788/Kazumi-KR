@@ -75,7 +75,7 @@ String koreanEpisode(String input) {
 
 class TitleFallback {
   static final _wiki=Dio(BaseOptions(followRedirects:false,connectTimeout:const Duration(seconds:3),
-    receiveTimeout:const Duration(seconds:4),headers:{'User-Agent':'Kazumi-KR/2.5.1 (https://github.com/earthcat1788/Kazumi-KR)'}));
+    receiveTimeout:const Duration(seconds:4),headers:{'User-Agent':'Kazumi-KR/2.5.2 (https://github.com/earthcat1788/Kazumi-KR)'}));
   static Future<void> _next=Future.value();
   static Future<String?> wiki(SeriesName series)async{
     final base=series.base;

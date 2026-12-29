@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
-import 'package:kazumi/bean/settings/settings_detail_scaffold.dart';
 import 'package:kazumi/bean/settings/settings_dropdown_tile.dart';
 import 'package:kazumi/bean/settings/settings_list.dart';
 import 'package:kazumi/modules/collect/collect_layout.dart';
@@ -62,67 +61,49 @@ class _InterfaceSettingsPageState extends State<InterfaceSettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    return SettingsDetailScaffold(
-      title: Text('화면 설정'),
-      body: SettingsList(
-        sections: [
-          SettingsSection(title: Text('시작'), tiles: [
-            SettingsDropdownTile<String>(
-              leading: Icons.home_rounded,
-              title: const Text('시작 화면 설정'),
-              description: const Text('앱을 열 때 표시할 페이지 선택'),
-              value: defaultPage,
-              options: defaultPageMap,
-              fallbackLabel: '추천',
-              onChanged: updateDefaultPage,
-            ),
-          ]),
-          SettingsSection(title: Text('표시 정보'), tiles: [
-            SettingsDropdownTile<CollectLayout>(
-              leading: Icons.view_agenda_rounded,
-              title: const Text('구독 기본 레이아웃'),
-              description: const Text('다음에 구독 화면을 열 때 적용됩니다. 화면 내 전환은 이 설정에 영향을 주지 않습니다'),
-              enabled: !_savingCollectLayout,
-              value: _defaultCollectLayout,
-              options: {
-                for (final layout in CollectLayout.values) layout: layout.label,
-              },
-              onChanged: _updateDefaultCollectLayout,
-            ),
-            SettingsTile.switchTile(
-              leading: Icons.star_rounded,
-              onToggle: (value) async {
-                showRating = value ?? !showRating;
-                await GStorage.putSetting(SettingsKeys.showRating, showRating);
-                setState(() {});
-              },
-              title: Text('평점 표시'),
-              description: Text('끄면 개요 및 작품 목록에서 평점을 숨깁니다'),
-              initialValue: showRating,
-            ),
-          ]),
-          if (isDesktop())
-            SettingsSection(
-              title: const Text('창 동작'),
-              tiles: [
-                SettingsDropdownTile<int>(
-                  leading: Icons.exit_to_app_rounded,
-                  title: const Text('창을 닫을 때'),
-                  description: const Text('닫기 버튼을 누를 때의 동작 선택'),
-                  value: _exitBehavior,
-                  options: {
-                    for (var i = 0; i < _exitBehaviorTitles.length; i++)
-                      i: _exitBehaviorTitles[i],
-                  },
-                  onChanged: (value) {
-                    setState(() => _exitBehavior = value);
-                    GStorage.putSetting(SettingsKeys.exitBehavior, value);
-                  },
-                ),
-              ],
-            ),
-        ],
-      ),
-    );
+    return SettingsListPage(title: '인터페이스', sections: [
+      SettingsSection(tiles: [
+        SettingsDropdownTile<String>(
+          title: const Text('시작 화면'),
+          value: defaultPage,
+          options: defaultPageMap,
+          fallbackLabel: '추천',
+          onChanged: updateDefaultPage,
+        ),
+        SettingsDropdownTile<CollectLayout>(
+          title: const Text('구독 기본 레이아웃'),
+          description: const Text('화면 내 전환은 이 설정에 영향을 주지 않습니다'),
+          enabled: !_savingCollectLayout,
+          value: _defaultCollectLayout,
+          options: {
+            for (final layout in CollectLayout.values) layout: layout.label,
+          },
+          onChanged: _updateDefaultCollectLayout,
+        ),
+        SettingsTile.switchTile(
+          onToggle: (value) async {
+            showRating = value ?? !showRating;
+            await GStorage.putSetting(SettingsKeys.showRating, showRating);
+            setState(() {});
+          },
+          title: const Text('평점 표시'),
+          description: const Text('개요 및 작품 목록'),
+          initialValue: showRating,
+        ),
+        if (isDesktop())
+          SettingsDropdownTile<int>(
+            title: const Text('창을 닫을 때'),
+            value: _exitBehavior,
+            options: {
+              for (var i = 0; i < _exitBehaviorTitles.length; i++)
+                i: _exitBehaviorTitles[i],
+            },
+            onChanged: (value) {
+              setState(() => _exitBehavior = value);
+              GStorage.putSetting(SettingsKeys.exitBehavior, value);
+            },
+          ),
+      ]),
+    ]);
   }
 }

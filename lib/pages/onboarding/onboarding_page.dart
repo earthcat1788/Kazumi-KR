@@ -235,7 +235,7 @@ class _SkipRulesDialog extends StatelessWidget {
         icon: const Icon(Icons.warning_amber_rounded),
         title: const Text('규칙은 나중에 추가?'),
         content: const Text(
-          '규칙이 없으면 작품 검색과 재생을 할 수 없습니다. 나중에 규칙 관리에서 추가할 수 있습니다.',
+          '규칙이 없으면 작품을 검색하거나 재생할 수 없습니다. 나중에「설정 → 규칙」에서 추가할 수도 있습니다.',
         ),
         actions: [
           TextButton(

@@ -228,7 +228,7 @@ class _Finder {
   }
   Future<void> opensubs(String key,String q)async{
     const base='https://api.opensubtitles.com/api/v1';
-    final options=Options(headers:{'Api-Key':key,'User-Agent':'KazumiKR v2.5.1','Accept':'application/json'});
+    final options=Options(headers:{'Api-Key':key,'User-Agent':'KazumiKR v2.5.2','Accept':'application/json'});
     final r=await openRequest('$base/subtitles',options,query:{
       'languages':lang,if(q.isNotEmpty)'query':q else if(movie)'tmdb_id':tmdb else 'parent_tmdb_id':tmdb,
       if(!movie)'season_number':season,if(!movie)'episode_number':episode});

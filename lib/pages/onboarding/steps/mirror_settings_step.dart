@@ -16,8 +16,8 @@ class MirrorSettingsStep extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        NetworkMirrorSettings(margin: EdgeInsets.zero),
-        OnboardingHint(text: '나중에 설정 → 네트워크 설정에서 변경할 수 있습니다.'),
+        NetworkMirrorSettings(),
+        OnboardingHint(text: '변경 위치 · 「설정 → 네트워크」에서 변경 가능.'),
       ],
     ),
   );

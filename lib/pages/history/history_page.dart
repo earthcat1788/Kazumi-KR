@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:flutter_modular/flutter_modular.dart';
 import 'package:kazumi/bean/appbar/sys_app_bar.dart';
+import 'package:kazumi/bean/dialog/destructive_confirm_dialog.dart';
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
 import 'package:kazumi/modules/collect/collect_type.dart';
 import 'package:kazumi/modules/history/history_module.dart';
@@ -53,29 +54,15 @@ class _HistoryPageState extends State<HistoryPage> {
 
   Future<void> _clearHistory() async {
     if (_clearing || _deleting.isNotEmpty) return;
-    final confirmed = await KazumiDialog.show<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        icon: const Icon(Icons.delete_sweep_outlined),
-        title: const Text('기록 비우기?'),
-        content: Text(
-            '전체 ${widget.controller.histories.length} 건의 온라인 및 오프라인 시청 기록이 삭제됩니다. 되돌릴 수 없습니다.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('취소'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-                backgroundColor: Theme.of(context).colorScheme.error,
-                foregroundColor: Theme.of(context).colorScheme.onError),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('모두 비우기'),
-          ),
-        ],
-      ),
+    final confirmed = await showDestructiveConfirmDialog(
+      context,
+      icon: Icons.delete_sweep_outlined,
+      title: '기록 비우기?',
+      message:
+          '전체  ${widget.controller.histories.length} 개의 시청 기록, 온라인 및 캐시 기록 포함. 이 작업은 되돌릴 수 없습니다.',
+      confirmLabel: '모두 비우기',
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
     setState(() => _clearing = true);
     try {
       await widget.controller.clearAll();

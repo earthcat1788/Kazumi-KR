@@ -132,7 +132,7 @@ class _DanmakuSettingsSheetState extends State<_DanmakuSettingsSheet> {
                     },
                   ),
                   SettingsSliderTile(
-                    title: Text('줄 간격'),
+                    title: Text('줄 높이'),
                     value: _option.lineHeight,
                     min: 0,
                     max: 3,
@@ -179,7 +179,7 @@ class _DanmakuSettingsSheetState extends State<_DanmakuSettingsSheet> {
                     min: 2,
                     max: 16,
                     divisions: 14,
-                    valueLabel: '${_duration.round()} 초',
+                    valueLabel: '${_duration.round()}초',
                     onChanged: (value) {
                       final duration = value.roundToDouble();
                       setState(() => _duration = duration);
@@ -207,19 +207,19 @@ class _DanmakuSettingsSheetState extends State<_DanmakuSettingsSheet> {
                 ContentSection.group(title: '시간 및 필터', children: [
                   const DanmakuChConvertTile(),
                   SettingsTile(
-                    leading: Icons.sync_rounded,
                     title: const Text('시간 조정'),
                     description: Text(formatDanmakuTimeOffset(
                       normalizeDanmakuTimeOffset(GStorage.getSetting<double>(
                           SettingsKeys.danmakuTimeOffset)),
                     )),
+                    trailing: const Icon(Icons.chevron_right_rounded),
                     onPressed: (context) => Navigator.of(context)
                         .pop(_DanmakuSettingsDestination.timeOffset),
                   ),
                   SettingsTile(
-                    leading: Icons.filter_alt_outlined,
                     title: const Text('차단 규칙'),
                     description: const Text('키워드와 정규 표현식'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
                     onPressed: (context) => Navigator.of(context)
                         .pop(_DanmakuSettingsDestination.shield),
                   ),

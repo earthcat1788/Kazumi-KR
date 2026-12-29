@@ -12,11 +12,12 @@ class LowMemoryModeSettingsTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return _ModeBuilder(builder: (context, mode, isMetered) {
       return SettingsTile(
-        leading: Icons.data_saver_on_rounded,
         title: const Text('저메모리 모드'),
-        description: Text(mode.statusDescription(isMetered)),
+        description: mode == LowMemoryMode.auto
+            ? Text(isMetered ? '자동으로 켜졌습니다' : '자동으로 꺼졌습니다')
+            : null,
         value: Text(mode.label),
-        trailing: const Icon(Icons.chevron_right_rounded),
+        trailing: const Icon(Icons.arrow_drop_down_rounded),
         onPressed: (_) => KazumiDialog.show<void>(
           builder: (_) => const _LowMemoryModeDialog(),
         ),

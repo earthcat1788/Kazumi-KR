@@ -39,6 +39,35 @@ Future<PluginUpdateResult> updatePluginWithFeedback(
   return result;
 }
 
+Future<void> reorderPluginWithFeedback(
+  PluginsController controller,
+  int oldIndex,
+  int newIndex,
+) async {
+  try {
+    await controller.onReorder(oldIndex, newIndex);
+  } catch (_) {
+    KazumiDialog.showToast(message: '규칙 순서 저장 실패');
+  }
+}
+
+/// Returns whether the rules were removed.
+Future<bool> removePluginsWithFeedback(
+  PluginsController controller,
+  Set<String> names,
+) async {
+  try {
+    await controller.removePlugins(names);
+  } catch (_) {
+    KazumiDialog.showToast(message: '규칙 삭제 실패, 다시 시도하세요');
+    return false;
+  }
+  KazumiDialog.showToast(
+    message: '삭제됨 ·  ${names.length == 1 ? names.first : '${names.length} 개 규칙'}',
+  );
+  return true;
+}
+
 String _batchUpdateMessage(PluginBatchUpdateResult result) {
   if (result.hasNoCandidates) {
     return '업데이트할 규칙이 없습니다';

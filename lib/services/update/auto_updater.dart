@@ -17,7 +17,7 @@ import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:kazumi/utils/device.dart';
-import 'package:kazumi/utils/version.dart';
+import 'korean_release.dart';
 
 enum InstallationType {
   windowsMsix('MSIX'),
@@ -143,17 +143,17 @@ class AutoUpdater {
         throw Exception('잘못된 응답 데이터');
       }
 
-      final remoteVersion = data['tag_name'] as String;
-      final currentVersion = ApiEndpoints.version;
-
-      if (needUpdate(currentVersion, remoteVersion)) {
+      final remoteVersion = newerKoreanRelease(
+        data, ApiEndpoints.version, ApiEndpoints.krBuild,
+      );
+      if (remoteVersion != null) {
         final availableTypes = _detectAvailableInstallationTypes();
 
         return UpdateInfo(
           version: remoteVersion,
           description: data['body'] ?? '새 버전이 있습니다',
           downloadUrl: '',
-          releaseNotes: data['html_url'] ?? '',
+          releaseNotes: '${ApiEndpoints.krReleases}/latest',
           publishedAt: data['published_at'] ?? '',
           installationType: availableTypes.first,
           availableInstallationTypes: availableTypes,
@@ -169,7 +169,10 @@ class AutoUpdater {
   }
 
   Future<Map<String, dynamic>> _latestRelease() async {
-    final raw = await _downloadClient.getPlain(ApiEndpoints.latestAppMirror);
+    final raw = await _downloadClient.getPlain(
+      ApiEndpoints.latestApp,
+      headers: {'Accept': 'application/vnd.github+json', 'User-Agent': 'Kazumi-KR/${ApiEndpoints.version}'},
+    );
     final data = json.decode(raw);
     if (data is! Map) {
       throw Exception('Invalid update response');
@@ -230,7 +233,7 @@ class AutoUpdater {
       if (!selectedType.downloadsInApp) {
         String releaseUrl = updateInfo.releaseNotes;
         if (releaseUrl.isEmpty) {
-          releaseUrl = ApiEndpoints.latestApp;
+          releaseUrl = ApiEndpoints.krReleases;
         }
         launchUrl(Uri.parse(releaseUrl), mode: LaunchMode.externalApplication);
         return;

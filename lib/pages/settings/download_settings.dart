@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
-import 'package:kazumi/bean/settings/settings_detail_scaffold.dart';
 import 'package:kazumi/bean/settings/settings_list.dart';
 import 'package:kazumi/bean/widget/loading_indicator.dart';
 import 'package:kazumi/services/download/download_directory_service.dart';
@@ -85,121 +84,74 @@ class _DownloadSettingsPageState extends State<DownloadSettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    return SettingsDetailScaffold(
-      title: const Text('다운로드 설정'),
-      body: SettingsList(
-        sections: [
-          SettingsSection(
-            title: Text('동시 다운로드 설정'),
-            tiles: [
-              SettingsSliderTile(
-                leading: Icons.video_library_rounded,
-                title: Text('동시 다운로드 회차'),
-                description: Text('동시에 다운로드할 회차 수'),
-                value: parallelEpisodes.toDouble(),
-                min: 1,
-                max: 5,
-                divisions: 4,
-                valueLabel: '$parallelEpisodes 화',
-                onChanged: (value) {
-                  setState(() => parallelEpisodes = value.toInt());
-                  GStorage.putSetting(
-                    SettingsKeys.downloadParallelEpisodes,
-                    parallelEpisodes,
-                  );
-                },
-              ),
-              SettingsSliderTile(
-                leading: Icons.call_split_rounded,
-                title: Text('동시 조각 수'),
-                description: Text('회차당 동시에 다운로드할 조각 수'),
-                value: parallelSegments.toDouble(),
-                min: 1,
-                max: 10,
-                divisions: 9,
-                valueLabel: '$parallelSegments 개',
-                onChanged: (value) {
-                  setState(() => parallelSegments = value.toInt());
-                  GStorage.putSetting(
-                    SettingsKeys.downloadParallelSegments,
-                    parallelSegments,
-                  );
-                },
-              ),
-            ],
+    return SettingsListPage(title: '다운로드', sections: [
+      SettingsSection(
+        tiles: [
+          SettingsSliderTile(
+            title: const Text('동시 다운로드 회차'),
+            value: parallelEpisodes.toDouble(),
+            min: 1,
+            max: 5,
+            divisions: 4,
+            valueLabel: '$parallelEpisodes화',
+            onChanged: (value) {
+              setState(() => parallelEpisodes = value.toInt());
+              GStorage.putSetting(
+                SettingsKeys.downloadParallelEpisodes,
+                parallelEpisodes,
+              );
+            },
           ),
-          SettingsSection(
-            title: Text('캐시 설정'),
-            tiles: [
-              SettingsTile(
-                leading: Icons.folder_rounded,
-                title: Text('다운로드 위치'),
-                description: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _effectiveDownloadDirectory.isEmpty
-                          ? '기본 위치 읽는 중...'
-                          : _effectiveDownloadDirectory,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      _hasCustomDirectory
-                          ? '사용자 지정 위치입니다. 새 다운로드부터 변경됩니다'
-                          : '기본 위치입니다. 새 다운로드부터 변경됩니다',
-                      style: TextStyle(
-                        color: Theme.of(context).textTheme.bodySmall?.color,
-                      ),
-                    ),
-                  ],
-                ),
-                trailing: isSelectingDirectory
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: LoadingIndicator(),
+          SettingsSliderTile(
+            title: const Text('회차별 분할 수'),
+            value: parallelSegments.toDouble(),
+            min: 1,
+            max: 10,
+            divisions: 9,
+            valueLabel: '$parallelSegments 개',
+            onChanged: (value) {
+              setState(() => parallelSegments = value.toInt());
+              GStorage.putSetting(
+                SettingsKeys.downloadParallelSegments,
+                parallelSegments,
+              );
+            },
+          ),
+        ],
+        bottomInfo: const Text('동시 요청이 많으면 서버에서 제한할 수 있습니다, 새 다운로드부터 적용됩니다'),
+      ),
+      SettingsSection(
+        title: const Text('저장'),
+        tiles: [
+          SettingsTile(
+            title: const Text('다운로드 위치'),
+            description: Text(
+              _effectiveDownloadDirectory.isEmpty
+                  ? '기본 위치 읽는 중…'
+                  : _effectiveDownloadDirectory,
+            ),
+            trailing: isSelectingDirectory
+                ? const LoadingIndicator(size: 24)
+                : _hasCustomDirectory
+                    ? IconButton(
+                        tooltip: '기본값 복원',
+                        icon: const Icon(Icons.restore_rounded),
+                        onPressed: _resetDownloadDirectory,
                       )
-                    : _hasCustomDirectory
-                        ? IconButton(
-                            tooltip: '기본값 복원',
-                            icon: const Icon(Icons.restore_rounded),
-                            onPressed: _resetDownloadDirectory,
-                          )
-                        : null,
-                onPressed: (_) => _selectDownloadDirectory(),
-              ),
-              SettingsTile.switchTile(
-                leading: Icons.subtitles_rounded,
-                onToggle: (value) {
-                  setState(() => downloadDanmaku = value ?? !downloadDanmaku);
-                  GStorage.putSetting(
-                      SettingsKeys.downloadDanmaku, downloadDanmaku);
-                },
-                title: Text('화면 댓글 캐시'),
-                description: Text(
-                  '영상과 함께 화면 댓글도 저장합니다',
-                ),
-                initialValue: downloadDanmaku,
-              ),
-            ],
+                    : const Icon(Icons.chevron_right_rounded),
+            onPressed: (_) => _selectDownloadDirectory(),
           ),
-          SettingsSection(
-            title: Text('안내'),
-            tiles: [
-              SettingsTile(
-                leading: Icons.info_outline_rounded,
-                title: Text('동시 다운로드 안내'),
-                description: Text(
-                  '• 동시 회차 수는 한 번에 받을 영상 수입니다\n'
-                  '• 동시 조각 수는 영상별로 한 번에 받을 구간 수입니다\n'
-                  '• 동시 작업이 많으면 빨라질 수 있지만 서버에서 제한할 수 있습니다\n'
-                  '• 새로 시작한 다운로드에 적용됩니다',
-                ),
-              ),
-            ],
+          SettingsTile.switchTile(
+            onToggle: (value) {
+              setState(() => downloadDanmaku = value ?? !downloadDanmaku);
+              GStorage.putSetting(
+                  SettingsKeys.downloadDanmaku, downloadDanmaku);
+            },
+            title: const Text('화면 댓글도 함께 저장'),
+            initialValue: downloadDanmaku,
           ),
         ],
       ),
-    );
+    ]);
   }
 }

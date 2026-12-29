@@ -1,6 +1,10 @@
-# Kazumi 2.5.1 한국어판 소스
+# Kazumi 2.5.2 한국어판 소스
 
-2026년 12월 27일 수정. [원본 태그](https://github.com/Predidit/Kazumi/tree/2.5.1)의 커밋 3f28ae8b90579a71b5d28e3c7e588fb578c78566을 기반으로 한 비공식 한국어판입니다. 원저작자 Predidit 및 Kazumi 기여자의 GPL-3.0 라이선스를 따릅니다. 원본 IPA는 수정하지 않았습니다. 앱과 글꼴의 라이선스는 LICENSE와 licenses/NotoSansCJKkr-OFL.txt에서 확인할 수 있습니다.
+2026년 12월 29일 수정. [원본 태그](https://github.com/Predidit/Kazumi/tree/2.5.2)의 커밋 6e894bedd02c73e99e92dfcc17101af613dbc485을 기반으로 한 비공식 한국어판입니다. 원저작자 Predidit 및 Kazumi 기여자의 GPL-3.0 라이선스를 따릅니다. 원본 IPA는 수정하지 않았습니다. 앱과 글꼴의 라이선스는 LICENSE와 licenses/NotoSansCJKkr-OFL.txt에서 확인할 수 있습니다.
+
+## 한글판 업데이트
+
+앱의 자동 및 수동 업데이트 확인은 [Kazumi-KR 최신 정식 릴리즈](https://github.com/earthcat1788/Kazumi-KR/releases/latest)를 사용합니다. 같은 버전의 수정판은 태그에 빌드 번호를 넣으세요(예시 `v2.5.2-20519`). 별칭 태그를 사용하면 릴리즈 본문에 `버전: 2.5.2 (20519)`를 별도 줄에 표시하세요. 빌드 번호는 pubspec.yaml과 ApiEndpoints.krBuild를 함께 갱신합니다.
 
 ## 변경 사항
 
@@ -13,7 +17,7 @@
  
 저장소에는 글꼴이 분할 저장되어 있습니다. 아래 빌드 스크립트가 자동으로 복원하고 SHA-256을 검사합니다. 개발 환경에서 직접 실행할 때는 먼저 `bash tool/prepare_font.sh`를 실행하세요.
 
-macOS에서 Xcode, iOS SDK, Flutter stable 3.50.3 이상, CocoaPods, CMake, Ninja가 필요합니다. 원본 IPA의 빌드 SDK는 iOS 27.1입니다. 의존성은 빌드 시 내려받습니다.
+macOS에서 Xcode, iOS SDK, Flutter stable 3.50.4 이상, CocoaPods, CMake, Ninja가 필요합니다. 원본 IPA의 빌드 SDK는 iOS 27.1입니다. 의존성은 빌드 시 내려받습니다.
 
 프로젝트 루트에서 다음 명령을 실행합니다.
 
@@ -21,7 +25,7 @@ macOS에서 Xcode, iOS SDK, Flutter stable 3.50.3 이상, CocoaPods, CMake, Ninj
 bash tool/build_ios_ko.sh
 ```
 
-성공 시 build/Kazumi_2.5.1_KO_unsigned.ipa가 생성됩니다. 실제 기기에 설치하려면 별도 서명이 필요합니다. 번들 ID는 기존 com.example.kazumi입니다. 같은 서명 환경에서는 기존 앱과 겹칠 수 있으므로 설치 전에 데이터를 백업하세요.
+성공 시 build/Kazumi_2.5.2_KO_unsigned.ipa가 생성됩니다. 실제 기기에 설치하려면 별도 서명이 필요합니다. 번들 ID는 기존 com.example.kazumi입니다. 같은 서명 환경에서는 기존 앱과 겹칠 수 있으므로 설치 전에 데이터를 백업하세요.
 
 GitHub에서는 압축 안쪽의 프로젝트 루트가 저장소 루트가 되도록 구성합니다. 기존 배포 자동화 대신 .github/workflows/ios-ko.yml 하나만 넣었습니다. Actions에서 Kazumi Korean iOS를 main 브랜치에 푸시하거나 수동 실행하면 성공 시 IPA를 아티팩트로 받습니다. macos-latest의 SDK는 고정하지 않았습니다. 원본과 다른 버전의 Xcode가 사용될 수 있습니다. 
 

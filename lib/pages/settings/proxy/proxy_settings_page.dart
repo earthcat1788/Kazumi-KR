@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_modular/flutter_modular.dart';
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
 import 'package:kazumi/bean/settings/network_mirror_settings.dart';
-import 'package:kazumi/bean/settings/settings_detail_scaffold.dart';
 import 'package:kazumi/bean/settings/settings_list.dart';
 import 'package:kazumi/services/network/proxy_manager.dart';
 import 'package:kazumi/services/storage/storage.dart';
@@ -32,34 +31,34 @@ class _ProxySettingsPageState extends State<ProxySettingsPage> {
   @override
   Widget build(BuildContext context) {
     final proxyEnabled = GStorage.getSetting(SettingsKeys.proxyEnable);
-    return SettingsDetailScaffold(
-      title: const Text('네트워크 설정'),
-      body: SettingsList(
-        sections: [
-          const NetworkMirrorSettings(),
-          SettingsSection(
-            title: const Text('프록시'),
-            tiles: [
-              SettingsTile.switchTile(
-                leading: Icons.vpn_key_rounded,
-                onToggle: (value) => _setProxyEnabled(value ?? !proxyEnabled),
-                title: const Text('프록시 사용'),
-                description: const Text('네트워크 요청을 프록시 서버로 전송합니다'),
-                initialValue: proxyEnabled,
+    return SettingsListPage(
+      title: '네트워크',
+      sections: [
+        const NetworkMirrorSettings(),
+        SettingsSection(
+          title: const Text('프록시'),
+          tiles: [
+            SettingsTile.switchTile(
+              onToggle: (value) => _setProxyEnabled(value ?? !proxyEnabled),
+              title: const Text('프록시 사용'),
+              initialValue: proxyEnabled,
+            ),
+            SettingsTile(
+              onPressed: (_) async {
+                await context.pushNamed('/settings/proxy/editor');
+                if (mounted) setState(() {});
+              },
+              title: const Text('프록시 구성'),
+              value: Text(
+                GStorage.getSetting(SettingsKeys.proxyConfigured)
+                    ? '설정됨'
+                    : '미설정',
               ),
-              SettingsTile(
-                leading: Icons.tune_rounded,
-                onPressed: (_) async {
-                  await context.pushNamed('/settings/proxy/editor');
-                  if (mounted) setState(() {});
-                },
-                title: const Text('프록시 구성'),
-                description: const Text('프록시 주소 및 인증 정보 설정'),
-              ),
-            ],
-          ),
-        ],
-      ),
+              trailing: const Icon(Icons.chevron_right_rounded),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

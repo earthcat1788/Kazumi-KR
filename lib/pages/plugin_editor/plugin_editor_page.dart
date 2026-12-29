@@ -3,8 +3,14 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_modular/flutter_modular.dart';
 
-import 'package:kazumi/bean/settings/settings_detail_scaffold.dart';
+import 'package:kazumi/bean/settings/settings_large_app_bar.dart';
+import 'package:kazumi/bean/widget/content_section.dart';
+import 'package:kazumi/bean/widget/floating_toolbar.dart';
 import 'package:kazumi/bean/widget/loading_indicator.dart';
+import 'package:kazumi/bean/widget/split_list_row.dart';
+import 'package:kazumi/bean/widget/state_presentation.dart';
+import 'package:kazumi/bean/widget/two_pane_layout.dart';
+import 'package:kazumi/pages/plugin_editor/rule_dialogs.dart';
 import 'package:kazumi/pages/plugin_editor/rule_management_widgets.dart';
 import 'package:kazumi/pages/plugin_editor/editor_form_widgets.dart';
 import 'package:kazumi/plugins/anti_crawler_config.dart';
@@ -15,7 +21,8 @@ import 'package:kazumi/request/config/api_endpoints.dart';
 import 'package:kazumi/services/plugin/api_rule_engine.dart';
 
 abstract final class _RuleEditorText {
-  static const pageTitle = '규칙 편집기';
+  static const createRule = '새 규칙';
+  static const editRule = '규칙 편집';
   static const testRule = '규칙 테스트';
   static const save = '저장';
 
@@ -37,9 +44,9 @@ abstract final class _RuleEditorText {
   static const antiCrawlerEnable = '자동 수집 차단 대응';
   static const antiCrawlerEnableDesc = '검색 실패 시 재시도 대신 인증 버튼 표시';
   static const captchaTypeLabel = '인증 유형';
-  static const captchaTypeImage = '이미지 인증';
-  static const captchaTypeAutoClick = '자동 클릭';
-  static const captchaTypeScript = '사용자 스크립트';
+  static const captchaTypeImage = CaptchaTypeText.image;
+  static const captchaTypeAutoClick = CaptchaTypeText.autoClick;
+  static const captchaTypeScript = CaptchaTypeText.script;
   static const captchaTypeImageDesc = '인증 이미지를 보고 직접 입력합니다';
   static const captchaTypeAutoClickDesc = '인증 버튼이 감지되면 자동으로 클릭합니다';
   static const captchaTypeScriptDesc = '페이지를 불러온 후 규칙의 인증 스크립트를 실행합니다';
@@ -57,11 +64,6 @@ abstract final class _RuleEditorText {
   static const captchaScriptHint =
       'KazumiCaptcha.log("ready"); KazumiCaptcha.done();';
 
-  static const sectionBasic = '기본 정보';
-  static const sectionSearch = '검색 규칙';
-  static const sectionChapter = '회차 규칙';
-  static const advancedOptions = '고급 옵션';
-  static const groupBehavior = '동작 설정';
   static const groupNetwork = '네트워크 설정';
   static const groupAntiCrawler = '자동 수집 차단 대응';
 
@@ -411,12 +413,23 @@ class _PluginEditorPageState extends State<PluginEditorPage> {
 
   Future<void> _save() async {
     if (_saving) return;
+    if (nameController.text.trim().isEmpty) {
+      _selectSection(0);
+      _showEditorError(const FormatException('규칙 이름을 입력하세요'));
+      return;
+    }
     final editedPlugin = _tryBuildEditedPlugin();
     if (editedPlugin == null) return;
-    setState(() {
-      _saving = true;
-      _editorError = null;
-    });
+    setState(() => _editorError = null);
+    final existing = pluginsController.pluginNamed(editedPlugin.name);
+    final renamed =
+        pluginNameKey(editedPlugin.name) != pluginNameKey(widget.plugin.name);
+    if (existing != null && renamed) {
+      if (!await confirmRuleOverwrite(context, existing.name) || !mounted) {
+        return;
+      }
+    }
+    setState(() => _saving = true);
     try {
       await pluginsController.updatePlugin(editedPlugin);
       if (mounted) context.pop();
@@ -427,234 +440,337 @@ class _PluginEditorPageState extends State<PluginEditorPage> {
     }
   }
 
+  static const _sections = [
+    (icon: Icons.badge_rounded, title: '기본'),
+    (icon: Icons.search_rounded, title: '검색'),
+    (icon: Icons.video_library_rounded, title: '회차 선택'),
+    (icon: Icons.tune_rounded, title: '고급'),
+  ];
+
+  String _summaryOf(int section) => switch (section) {
+        0 => ruleHostOf(baseURLController.text),
+        1 => [
+            RuleModeText.labelOf(searchMode),
+            searchMode == RuleMode.api
+                ? searchApiMethod
+                : usePost
+                    ? _RuleEditorText.methodPost
+                    : _RuleEditorText.methodGet,
+          ].join(' · '),
+        2 => RuleModeText.labelOf(chapterMode),
+        _ => [
+            if (adBlocker) _RuleEditorText.adBlocker,
+            if (antiCrawlerEnabled) _RuleEditorText.groupAntiCrawler,
+            if (useLegacyParser) _RuleEditorText.legacyParser,
+          ].join(' · '),
+      };
+
+  void _selectSection(int section) {
+    if (section == _section) return;
+    setState(() => _section = section);
+    if (_formScroll.hasClients && _formScroll.offset > 0) {
+      _formScroll.jumpTo(0);
+    }
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, constraints) {
+          final twoPane = TwoPaneLayout.fits(constraints);
+          final creating = widget.plugin.name.isEmpty;
+          final appBar = SettingsLargeAppBar(
+            title: creating ? _RuleEditorText.createRule : widget.plugin.name,
+            subtitle: creating ? null : _RuleEditorText.editRule,
+            actions: [
+              if (!twoPane)
+                IconButton(
+                  tooltip: _RuleEditorText.testRule,
+                  onPressed: _saving ? null : _testRule,
+                  icon: const Icon(Icons.play_arrow_rounded),
+                ),
+            ],
+          );
+          if (!twoPane) {
+            return Scaffold(
+              floatingActionButtonLocation:
+                  FloatingActionButtonLocation.centerFloat,
+              floatingActionButton: _buildToolbar(),
+              body: CustomScrollView(controller: _formScroll, slivers: [
+                appBar,
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 112),
+                  sliver: SliverToBoxAdapter(child: _buildForm()),
+                ),
+              ]),
+            );
+          }
+          return TwoPaneLayout(
+            leading: CustomScrollView(slivers: [
+              appBar,
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                sliver: SliverToBoxAdapter(child: _buildSectionList()),
+              ),
+            ]),
+            detail: SingleChildScrollView(
+              controller: _formScroll,
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 680),
+                  child: _buildForm(),
+                ),
+              ),
+            ),
+          );
+        },
+      );
+
+  Widget _buildToolbar() {
     final colors = Theme.of(context).colorScheme;
-    return SettingsDetailScaffold(
-      title: const Text(_RuleEditorText.pageTitle),
-      body: SafeArea(
-        top: false,
-        bottom: false,
-        child: SingleChildScrollView(
-          controller: _formScroll,
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 900),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  RulePageIntro(
-                    title: widget.plugin.name.isEmpty
-                        ? '새 규칙 작성'
-                        : widget.plugin.name,
-                    description: RuleModeText.summary(
-                      searchMode: searchMode,
-                      chapterMode: chapterMode,
-                    ),
-                    icon: Icons.edit_note_rounded,
-                  ),
-                  const SizedBox(height: 20),
-                  if (_editorError != null) ...[
-                    Semantics(
-                      liveRegion: true,
-                      child: Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                            color: colors.errorContainer,
-                            borderRadius: BorderRadius.circular(20)),
-                        child: Text(_editorError!,
-                            style: TextStyle(color: colors.onErrorContainer)),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                  ],
-                  EditorChoiceGroup<int>(
-                    value: _section,
-                    segments: const [
-                      ButtonSegment(value: 0, label: Text('기본')),
-                      ButtonSegment(value: 1, label: Text('검색')),
-                      ButtonSegment(value: 2, label: Text('회차 선택')),
-                      ButtonSegment(value: 3, label: Text('고급')),
-                    ],
-                    onChanged: (value) => setState(() => _section = value),
-                  ),
-                  const SizedBox(height: 16),
-                  _buildCurrentSection(),
-                ],
-              ),
-            ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(mainAxisSize: MainAxisSize.min, spacing: 8, children: [
+        Flexible(
+          child: FloatingToolbarTabs(
+            tabs: _sections,
+            selected: _section,
+            onSelected: _selectSection,
           ),
         ),
-      ),
-      bottomNavigationBar: Material(
-        color: colors.surfaceContainerLow,
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-            child: Align(
-              heightFactor: 1,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 900),
-                child: Row(children: [
-                  Expanded(
-                      child: FilledButton.tonalIcon(
-                          style: FilledButton.styleFrom(
-                              minimumSize: const Size(0, 48)),
-                          onPressed: _saving ? null : _testRule,
-                          icon: const Icon(Icons.science_outlined),
-                          label: Text(
-                              MediaQuery.textScalerOf(context).scale(14) > 20
-                                  ? '테스트'
-                                  : _RuleEditorText.testRule))),
-                  const SizedBox(width: 12),
-                  Expanded(
-                      child: FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                              minimumSize: const Size(0, 48)),
-                          onPressed: _saving ? null : _save,
-                          icon: _saving
-                              ? const LoadingIndicator(size: 20)
-                              : const Icon(Icons.check_rounded),
-                          label: Text(_saving ? '저장 중' : _RuleEditorText.save))),
-                ]),
-              ),
-            ),
-          ),
+        FloatingActionButton(
+          heroTag: null,
+          tooltip: _saving ? '저장 중' : '규칙 저장',
+          backgroundColor: colors.primary,
+          foregroundColor: colors.onPrimary,
+          onPressed: _saving ? null : _save,
+          child: _saving
+              ? LoadingIndicator(size: 32, color: colors.onPrimary)
+              : const Icon(Icons.check_rounded),
         ),
-      ),
+      ]),
     );
   }
 
-  Widget _buildCurrentSection() {
-    if (_section == 3) return _buildAdvancedOptionsCard();
-    final isSearch = _section == 1;
-    return RuleSection(
-      key: ValueKey(_section),
-      title: switch (_section) {
-        0 => _RuleEditorText.sectionBasic,
-        1 => _RuleEditorText.sectionSearch,
-        _ => _RuleEditorText.sectionChapter,
-      },
-      icon: switch (_section) {
-        0 => Icons.info_outline_rounded,
-        1 => Icons.search_rounded,
-        _ => Icons.video_library_outlined,
-      },
-      child: Column(
-        spacing: 20,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: _section == 0
-            ? [
-                EditorTextField(
-                    controller: nameController,
-                    label: _RuleEditorText.ruleName),
-                EditorTextField(
-                    controller: versionController,
-                    label: _RuleEditorText.ruleVersion),
-                EditorTextField(
-                    controller: baseURLController,
-                    label: _RuleEditorText.baseUrl),
-              ]
-            : [
-                EditorSegmentedField<String>(
-                  label: isSearch
-                      ? _RuleEditorText.searchRuleType
-                      : _RuleEditorText.chapterRuleType,
-                  value: isSearch ? searchMode : chapterMode,
-                  segments: _ruleModeSegments,
-                  description: (mode) => mode == RuleMode.api
-                      ? 'API를 호출해 JSON 응답에서 데이터 추출.'
-                      : '웹페이지 HTML에서 내용 추출.',
-                  onChanged: (value) => setState(() {
-                    if (isSearch) {
-                      searchMode = value;
-                    } else {
-                      chapterMode = value;
-                    }
-                  }),
+  Widget _buildSectionList() {
+    final colors = Theme.of(context).colorScheme;
+    final style = StateActionButton.styleOf(context, medium: true);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (index, section) in _sections.indexed) ...[
+          if (index > 0) const SizedBox(height: splitListRowGap),
+          SplitListRow(
+            first: index == 0,
+            last: index == _sections.length - 1,
+            selected: _section == index,
+            onTap: () => _selectSection(index),
+            child: Semantics(
+              selected: _section == index,
+              child: Builder(
+                builder: (context) => ListTile(
+                  minTileHeight: 72,
+                  leading: Icon(section.icon,
+                      color: SplitListRow.contentColorOf(
+                          context, colors.onSurfaceVariant)),
+                  title: Text(section.title),
+                  subtitle: _summaryOf(index).isEmpty
+                      ? null
+                      : Text(_summaryOf(index),
+                          maxLines: 1, overflow: TextOverflow.ellipsis),
                 ),
-                EditorAnimatedSection(
-                  activeKey: isSearch ? searchMode : chapterMode,
-                  child: Column(
-                    spacing: 20,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: isSearch
-                        ? (searchMode == RuleMode.xpath
-                            ? _buildXPathSearchFields()
-                            : _buildApiSearchFields())
-                        : (chapterMode == RuleMode.xpath
-                            ? _buildXPathChapterFields()
-                            : _buildApiChapterFields()),
-                  ),
-                ),
-              ],
-      ),
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(height: 24),
+        SpringButtonShape(
+          style: style,
+          builder: (style, states) => FilledButton.icon(
+            style: style,
+            statesController: states,
+            onPressed: _saving ? null : _save,
+            icon: _saving
+                ? const LoadingIndicator(size: 24)
+                : const Icon(Icons.check_rounded),
+            label: Text(_saving ? '저장 중' : _RuleEditorText.save),
+          ),
+        ),
+        const SizedBox(height: 8),
+        SpringButtonShape(
+          style: style,
+          builder: (style, states) => FilledButton.tonalIcon(
+            style: style,
+            statesController: states,
+            onPressed: _saving ? null : _testRule,
+            icon: const Icon(Icons.play_arrow_rounded),
+            label: const Text(_RuleEditorText.testRule),
+          ),
+        ),
+      ],
     );
   }
 
-  Widget _buildAdvancedOptionsCard() {
-    return RuleSection(
-      title: _RuleEditorText.advancedOptions,
-      icon: Icons.tune_rounded,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const EditorSubheader(label: _RuleEditorText.groupBehavior),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text(_RuleEditorText.legacyParser),
-            subtitle: const Text(_RuleEditorText.legacyParserDesc),
-            value: useLegacyParser,
-            onChanged: (value) => setState(() => useLegacyParser = value),
+  Widget _buildForm() {
+    final colors = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 24,
+      children: [
+        if (_editorError != null)
+          Semantics(
+            liveRegion: true,
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                  color: colors.errorContainer,
+                  borderRadius: BorderRadius.circular(16)),
+              child: Text(_editorError!,
+                  style: TextStyle(color: colors.onErrorContainer)),
+            ),
           ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text(_RuleEditorText.adBlocker),
-            subtitle: const Text(_RuleEditorText.adBlockerDesc),
+        ...switch (_section) {
+          0 => _buildBasicGroups(),
+          1 => _buildSearchGroups(),
+          2 => _buildChapterGroups(),
+          _ => _buildAdvancedGroups(),
+        },
+      ],
+    );
+  }
+
+  List<Widget> _buildBasicGroups() => [
+        SplitListGroup(children: [
+          EditorTextField(
+              controller: nameController, label: _RuleEditorText.ruleName),
+          EditorTextField(
+              controller: versionController,
+              label: _RuleEditorText.ruleVersion),
+        ]),
+        ContentSection.group(title: '사이트', children: [
+          EditorTextField(
+              controller: baseURLController, label: _RuleEditorText.baseUrl),
+        ]),
+      ];
+
+  Widget _buildModeField({
+    required String label,
+    required String value,
+    required ValueChanged<String> onChanged,
+  }) =>
+      EditorSegmentedField<String>(
+        label: label,
+        value: value,
+        segments: _ruleModeSegments,
+        description: (mode) =>
+            mode == RuleMode.api ? 'API 요청 후 JSON 응답에서 데이터를 추출합니다' : '웹페이지 HTML 에서 콘텐츠를 찾아 추출합니다',
+        onChanged: onChanged,
+      );
+
+  List<Widget> _buildSearchGroups() {
+    final api = searchMode == RuleMode.api;
+    return [
+      SplitListGroup(children: [
+        _buildModeField(
+          label: _RuleEditorText.searchRuleType,
+          value: searchMode,
+          onChanged: (value) => setState(() => searchMode = value),
+        ),
+        ...api ? _buildApiSearchRequest() : _buildXPathSearchRequest(),
+      ]),
+      ContentSection.group(
+        title: '결과 분석',
+        children: api ? _buildApiSearchParsing() : _buildXPathSearchParsing(),
+      ),
+    ];
+  }
+
+  List<Widget> _buildChapterGroups() {
+    final modeField = _buildModeField(
+      label: _RuleEditorText.chapterRuleType,
+      value: chapterMode,
+      onChanged: (value) => setState(() => chapterMode = value),
+    );
+    if (chapterMode != RuleMode.api) {
+      return [
+        SplitListGroup(children: [
+          modeField,
+          EditorTextField(
+            controller: chapterRoadsController,
+            label: _RuleEditorText.roadListXPath,
+          ),
+          EditorTextField(
+            controller: chapterResultController,
+            label: _RuleEditorText.episodeListXPath,
+          ),
+        ]),
+      ];
+    }
+    return [
+      SplitListGroup(children: [modeField, ..._buildApiChapterRequest()]),
+      ContentSection.group(title: '재생 경로 분석', children: _buildApiChapterParsing()),
+      ContentSection.group(title: '재생 페이지', children: [
+        EditorTextField(
+          controller: chapterApiVariablesController,
+          label: _RuleEditorText.responseVariables,
+          maxLines: 5,
+        ),
+        EditorTextField(
+          controller: chapterApiPageURLController,
+          label: _RuleEditorText.playPageUrl,
+          helper: _RuleEditorText.playPageUrlHelper,
+        ),
+        EditorTextField(
+          controller: chapterApiPageQueryController,
+          label: _RuleEditorText.playPageQuery,
+          helper: _RuleEditorText.playPageQueryHelper,
+          maxLines: 5,
+        ),
+      ]),
+    ];
+  }
+
+  List<Widget> _buildAdvancedGroups() => [
+        SplitListGroup(children: [
+          EditorSwitchField(
+            title: _RuleEditorText.adBlocker,
+            description: _RuleEditorText.adBlockerDesc,
             value: adBlocker,
             onChanged: (value) => setState(() => adBlocker = value),
           ),
-          const EditorSubheader(label: _RuleEditorText.groupNetwork),
+          EditorSwitchField(
+            title: _RuleEditorText.legacyParser,
+            description: _RuleEditorText.legacyParserDesc,
+            value: useLegacyParser,
+            onChanged: (value) => setState(() => useLegacyParser = value),
+          ),
+        ]),
+        ContentSection.group(title: _RuleEditorText.groupNetwork, children: [
           EditorTextField(
             controller: userAgentController,
             label: _RuleEditorText.userAgent,
             helper: _RuleEditorText.userAgentHelper,
           ),
-          const SizedBox(height: 16),
           EditorTextField(
             controller: refererController,
             label: _RuleEditorText.referer,
             helper: _RuleEditorText.refererHelper,
           ),
-          if (searchMode == RuleMode.xpath) ...[
-            const EditorSubheader(label: _RuleEditorText.groupAntiCrawler),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text(_RuleEditorText.antiCrawlerEnable),
-              subtitle: const Text(_RuleEditorText.antiCrawlerEnableDesc),
-              value: antiCrawlerEnabled,
-              onChanged: (value) => setState(() => antiCrawlerEnabled = value),
-            ),
-            EditorAnimatedSection(
-              activeKey: antiCrawlerEnabled,
-              child: antiCrawlerEnabled
-                  ? Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Column(
-                        spacing: 16,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: _buildAntiCrawlerFields(),
-                      ),
-                    )
-                  : const SizedBox.shrink(),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
+        ]),
+        if (searchMode == RuleMode.xpath)
+          ContentSection.group(
+              title: _RuleEditorText.groupAntiCrawler,
+              children: [
+                EditorSwitchField(
+                  title: _RuleEditorText.antiCrawlerEnable,
+                  description: _RuleEditorText.antiCrawlerEnableDesc,
+                  value: antiCrawlerEnabled,
+                  onChanged: (value) =>
+                      setState(() => antiCrawlerEnabled = value),
+                ),
+                if (antiCrawlerEnabled) ..._buildAntiCrawlerFields(),
+              ]),
+      ];
 
   List<Widget> _buildAntiCrawlerFields() => [
         EditorSegmentedField<int>(
@@ -714,46 +830,37 @@ class _PluginEditorPageState extends State<PluginEditorPage> {
                   : _RuleEditorText.captchaDetectValueHintXPath,
           helper: _RuleEditorText.captchaDetectValueHelper,
         ),
-        EditorAnimatedSection(
-          activeKey: captchaType,
-          child: Column(
-            spacing: 16,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (captchaType == CaptchaType.imageCaptcha) ...[
-                EditorTextField(
-                  controller: captchaImageController,
-                  label: _RuleEditorText.captchaImage,
-                  hint: _RuleEditorText.captchaImageHint,
-                ),
-                EditorTextField(
-                  controller: captchaInputController,
-                  label: _RuleEditorText.captchaInput,
-                  hint: _RuleEditorText.captchaInputHint,
-                ),
-              ],
-              if (captchaType != CaptchaType.customJavaScript)
-                EditorTextField(
-                  controller: captchaButtonController,
-                  label: captchaType == CaptchaType.imageCaptcha
-                      ? _RuleEditorText.captchaSubmitButton
-                      : _RuleEditorText.verifyButton,
-                  hint: _RuleEditorText.captchaButtonHint,
-                ),
-              if (captchaType == CaptchaType.customJavaScript)
-                EditorTextField(
-                  controller: captchaScriptController,
-                  label: _RuleEditorText.captchaScript,
-                  hint: _RuleEditorText.captchaScriptHint,
-                  helper: _RuleEditorText.captchaScriptHelper,
-                  maxLines: 8,
-                ),
-            ],
+        if (captchaType == CaptchaType.imageCaptcha) ...[
+          EditorTextField(
+            controller: captchaImageController,
+            label: _RuleEditorText.captchaImage,
+            hint: _RuleEditorText.captchaImageHint,
           ),
-        ),
+          EditorTextField(
+            controller: captchaInputController,
+            label: _RuleEditorText.captchaInput,
+            hint: _RuleEditorText.captchaInputHint,
+          ),
+        ],
+        if (captchaType != CaptchaType.customJavaScript)
+          EditorTextField(
+            controller: captchaButtonController,
+            label: captchaType == CaptchaType.imageCaptcha
+                ? _RuleEditorText.captchaSubmitButton
+                : _RuleEditorText.verifyButton,
+            hint: _RuleEditorText.captchaButtonHint,
+          ),
+        if (captchaType == CaptchaType.customJavaScript)
+          EditorTextField(
+            controller: captchaScriptController,
+            label: _RuleEditorText.captchaScript,
+            hint: _RuleEditorText.captchaScriptHint,
+            helper: _RuleEditorText.captchaScriptHelper,
+            maxLines: 8,
+          ),
       ];
 
-  List<Widget> _buildXPathSearchFields() => [
+  List<Widget> _buildXPathSearchRequest() => [
         EditorSegmentedField<String>(
           label: _RuleEditorText.searchMethod,
           value: usePost ? 'POST' : 'GET',
@@ -764,6 +871,9 @@ class _PluginEditorPageState extends State<PluginEditorPage> {
           controller: searchURLController,
           label: _RuleEditorText.searchUrl,
         ),
+      ];
+
+  List<Widget> _buildXPathSearchParsing() => [
         EditorTextField(
           controller: searchListController,
           label: _RuleEditorText.searchListXPath,
@@ -778,18 +888,7 @@ class _PluginEditorPageState extends State<PluginEditorPage> {
         ),
       ];
 
-  List<Widget> _buildXPathChapterFields() => [
-        EditorTextField(
-          controller: chapterRoadsController,
-          label: _RuleEditorText.roadListXPath,
-        ),
-        EditorTextField(
-          controller: chapterResultController,
-          label: _RuleEditorText.episodeListXPath,
-        ),
-      ];
-
-  List<Widget> _buildApiSearchFields() => [
+  List<Widget> _buildApiSearchRequest() => [
         EditorSegmentedField<String>(
           label: _RuleEditorText.searchMethod,
           value: searchApiMethod,
@@ -822,6 +921,9 @@ class _PluginEditorPageState extends State<PluginEditorPage> {
             label: _RuleEditorText.searchBody,
             maxLines: 5,
           ),
+      ];
+
+  List<Widget> _buildApiSearchParsing() => [
         EditorTextField(
           controller: searchApiListPathController,
           label: _RuleEditorText.searchListPath,
@@ -841,7 +943,7 @@ class _PluginEditorPageState extends State<PluginEditorPage> {
         ),
       ];
 
-  List<Widget> _buildApiChapterFields() => [
+  List<Widget> _buildApiChapterRequest() => [
         EditorSegmentedField<String>(
           label: _RuleEditorText.chapterMethod,
           value: chapterApiMethod,
@@ -874,6 +976,9 @@ class _PluginEditorPageState extends State<PluginEditorPage> {
             label: _RuleEditorText.chapterBody,
             maxLines: 5,
           ),
+      ];
+
+  List<Widget> _buildApiChapterParsing() => [
         EditorSegmentedField<String>(
           label: _RuleEditorText.chapterResponseFormat,
           value: chapterApiFormat,
@@ -889,75 +994,52 @@ class _PluginEditorPageState extends State<PluginEditorPage> {
           ],
           onChanged: (value) => setState(() => chapterApiFormat = value),
         ),
-        EditorAnimatedSection(
-          activeKey: chapterApiFormat,
-          child: Column(
-            spacing: 16,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: chapterApiFormat == ApiChapterFormat.nested
-                ? [
-                    EditorTextField(
-                      controller: chapterApiRoadsPathController,
-                      label: _RuleEditorText.roadListPath,
-                    ),
-                    EditorTextField(
-                      controller: chapterApiRoadNamePathController,
-                      label: _RuleEditorText.roadNamePath,
-                    ),
-                    EditorTextField(
-                      controller: chapterApiEpisodesPathController,
-                      label: _RuleEditorText.episodeListPath,
-                    ),
-                    EditorTextField(
-                      controller: chapterApiEpisodeNamePathController,
-                      label: _RuleEditorText.episodeNamePath,
-                    ),
-                    EditorTextField(
-                      controller: chapterApiEpisodeURLPathController,
-                      label: _RuleEditorText.playbackEntryPath,
-                      helper: _RuleEditorText.playbackEntryPathHelper,
-                    ),
-                  ]
-                : [
-                    EditorTextField(
-                      controller: chapterApiRoadNamesPathController,
-                      label: _RuleEditorText.roadNamesPath,
-                    ),
-                    EditorTextField(
-                      controller: chapterApiRoadEpisodesPathController,
-                      label: _RuleEditorText.roadEpisodesPath,
-                    ),
-                    EditorTextField(
-                      controller: chapterApiRoadSeparatorController,
-                      label: _RuleEditorText.roadSeparator,
-                    ),
-                    EditorTextField(
-                      controller: chapterApiEpisodeSeparatorController,
-                      label: _RuleEditorText.episodeSeparator,
-                    ),
-                    EditorTextField(
-                      controller: chapterApiFieldSeparatorController,
-                      label: _RuleEditorText.fieldSeparator,
-                    ),
-                  ],
-          ),
-        ),
-        EditorTextField(
-          controller: chapterApiVariablesController,
-          label: _RuleEditorText.responseVariables,
-          maxLines: 5,
-        ),
-        EditorTextField(
-          controller: chapterApiPageURLController,
-          label: _RuleEditorText.playPageUrl,
-          helper: _RuleEditorText.playPageUrlHelper,
-        ),
-        EditorTextField(
-          controller: chapterApiPageQueryController,
-          label: _RuleEditorText.playPageQuery,
-          helper: _RuleEditorText.playPageQueryHelper,
-          maxLines: 5,
-        ),
+        ...chapterApiFormat == ApiChapterFormat.nested
+            ? [
+                EditorTextField(
+                  controller: chapterApiRoadsPathController,
+                  label: _RuleEditorText.roadListPath,
+                ),
+                EditorTextField(
+                  controller: chapterApiRoadNamePathController,
+                  label: _RuleEditorText.roadNamePath,
+                ),
+                EditorTextField(
+                  controller: chapterApiEpisodesPathController,
+                  label: _RuleEditorText.episodeListPath,
+                ),
+                EditorTextField(
+                  controller: chapterApiEpisodeNamePathController,
+                  label: _RuleEditorText.episodeNamePath,
+                ),
+                EditorTextField(
+                  controller: chapterApiEpisodeURLPathController,
+                  label: _RuleEditorText.playbackEntryPath,
+                  helper: _RuleEditorText.playbackEntryPathHelper,
+                ),
+              ]
+            : [
+                EditorTextField(
+                  controller: chapterApiRoadNamesPathController,
+                  label: _RuleEditorText.roadNamesPath,
+                ),
+                EditorTextField(
+                  controller: chapterApiRoadEpisodesPathController,
+                  label: _RuleEditorText.roadEpisodesPath,
+                ),
+                EditorTextField(
+                  controller: chapterApiRoadSeparatorController,
+                  label: _RuleEditorText.roadSeparator,
+                ),
+                EditorTextField(
+                  controller: chapterApiEpisodeSeparatorController,
+                  label: _RuleEditorText.episodeSeparator,
+                ),
+                EditorTextField(
+                  controller: chapterApiFieldSeparatorController,
+                  label: _RuleEditorText.fieldSeparator,
+                ),
+              ],
       ];
 
   Plugin? _tryBuildEditedPlugin() {
@@ -1129,7 +1211,8 @@ class _PluginEditorPageState extends State<PluginEditorPage> {
 
   void _showEditorError(Object error) {
     if (!mounted) return;
-    setState(() => _editorError = error.toString());
+    setState(() => _editorError =
+        error is FormatException ? error.message : error.toString());
     if (_formScroll.hasClients) {
       _formScroll.animateTo(0,
           duration: const Duration(milliseconds: 250),

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_modular/flutter_modular.dart';
 
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
-import 'package:kazumi/bean/settings/settings_detail_scaffold.dart';
 import 'package:kazumi/bean/settings/settings_list.dart';
 import 'package:kazumi/services/storage/image_cache_service.dart';
 
@@ -66,49 +65,33 @@ class _StorageSettingsPageState extends State<StorageSettingsPage> {
   }
 
   @override
-  Widget build(BuildContext context) => SettingsDetailScaffold(
-        title: const Text('저장소 및 로그'),
-        body: FutureBuilder<int>(
-          future: _cacheSize,
-          builder: (context, snapshot) => SettingsList(
-            sections: [
-              SettingsSection(
-                title: const Text('캐시'),
-                tiles: [
-                  SettingsTile(
-                    leading: Icons.image_outlined,
-                    title: const Text('이미지 캐시 삭제'),
-                    description: Text(_cacheDescription(snapshot)),
-                    enabled: snapshot.connectionState == ConnectionState.done &&
-                        !_clearing,
-                    onPressed: (_) => _confirmClear(),
-                    trailing:
-                        snapshot.connectionState == ConnectionState.done &&
-                                snapshot.hasError &&
-                                !_clearing
-                            ? IconButton(
-                                tooltip: '다시 계산',
-                                onPressed: _refreshSize,
-                                icon: const Icon(Icons.refresh_rounded),
-                              )
-                            : const Icon(Icons.cleaning_services_rounded),
-                  ),
-                ],
+  Widget build(BuildContext context) => FutureBuilder<int>(
+        future: _cacheSize,
+        builder: (context, snapshot) {
+          final ready =
+              snapshot.connectionState == ConnectionState.done && !_clearing;
+          return SettingsListPage(title: '저장소 및 로그', sections: [
+            SettingsSection(tiles: [
+              SettingsTile(
+                title: const Text('이미지 캐시 삭제'),
+                value: Text(_cacheDescription(snapshot)),
+                enabled: ready,
+                onPressed: (_) => _confirmClear(),
+                trailing: ready && snapshot.hasError
+                    ? IconButton(
+                        tooltip: '다시 계산',
+                        onPressed: _refreshSize,
+                        icon: const Icon(Icons.refresh_rounded),
+                      )
+                    : null,
               ),
-              SettingsSection(
-                title: const Text('진단'),
-                tiles: [
-                  SettingsTile(
-                    leading: Icons.receipt_long_rounded,
-                    title: const Text('오류 로그'),
-                    trailing: const Icon(Icons.chevron_right_rounded),
-                    onPressed: (_) =>
-                        context.pushNamed('/settings/storage/logs'),
-                  ),
-                ],
+              SettingsTile(
+                title: const Text('오류 로그'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onPressed: (_) => context.pushNamed('/settings/storage/logs'),
               ),
-            ],
-          ),
-        ),
+            ]),
+          ]);
+        },
       );
 }

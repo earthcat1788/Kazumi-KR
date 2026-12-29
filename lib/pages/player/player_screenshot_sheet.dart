@@ -6,6 +6,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:kazumi/bean/dialog/destructive_confirm_dialog.dart';
 import 'package:kazumi/bean/widget/kazumi_menu.dart';
 import 'package:kazumi/bean/widget/state_presentation.dart';
 import 'package:kazumi/pages/player/controller/player_screenshot_controller.dart';
@@ -225,26 +226,16 @@ class _PlayerScreenshotSheetState extends State<_PlayerScreenshotSheet> {
 
   Future<void> _clearCandidates() async {
     if (collection.busy || collection.candidates.isEmpty) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('임시 캡처 비우기?'),
-        content: Text('저장하지 않은 캡처 ${collection.candidates.length} 장이 삭제됩니다. 복구할 수 없습니다.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('취소'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('비우기'),
-          ),
-        ],
-      ),
+    final confirmed = await showDestructiveConfirmDialog(
+      context,
+      icon: Icons.delete_sweep_outlined,
+      title: '임시 캡처 비우기?',
+      message: '저장하지 않은 캡처  ${collection.candidates.length} 장의 저장하지 않은 스크린샷, 복구할 수 없습니다.',
+      confirmLabel: '비우기',
     );
     if (!mounted) return;
     _focus.requestFocus();
-    if (confirmed != true || collection.busy) return;
+    if (!confirmed || collection.busy) return;
     collection.clearCandidates();
     _hideNotice();
   }

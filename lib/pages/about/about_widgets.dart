@@ -1,9 +1,10 @@
+import 'package:kazumi/request/config/api_endpoints.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_modular/flutter_modular.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
-import 'package:kazumi/bean/widget/split_list_row.dart';
+import 'package:kazumi/bean/settings/settings_list.dart';
 import 'package:kazumi/bean/widget/state_presentation.dart';
 
 void _showMessage(BuildContext context, String message) {
@@ -31,7 +32,7 @@ class AboutContent extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 880),
+              constraints: const BoxConstraints(maxWidth: 1000),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: children,
@@ -68,59 +69,18 @@ class AboutLinkTile extends StatelessWidget {
   final String? _route;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return Semantics(
-      link: _url != null,
-      child: InkWell(
-        onTap: () => _url != null
-            ? openAboutLink(context, _url)
-            : context.pushNamed(_route!),
-        statesController: SplitListRow.statesOf(context),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              StateIconBadge(
-                icon: icon,
-                size: 36,
-                iconSize: 20,
-                backgroundColor: colors.secondaryContainer,
-                foregroundColor: colors.onSecondaryContainer,
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: theme.textTheme.titleMedium),
-                    if (subtitle != null) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        subtitle!,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: colors.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              Icon(
-                _url == null
-                    ? Icons.chevron_right_rounded
-                    : Icons.open_in_new_rounded,
-                size: 20,
-                color: colors.onSurfaceVariant,
-              ),
-            ],
-          ),
+  Widget build(BuildContext context) => Semantics(
+        link: _url != null,
+        child: SettingsCategoryTile(
+          icon: icon,
+          title: title,
+          description: subtitle,
+          external: _url != null,
+          onTap: () => _url != null
+              ? openAboutLink(context, _url)
+              : context.pushNamed(_route!),
         ),
-      ),
-    );
-  }
+      );
 }
 
 class CheckUpdateButton extends StatefulWidget {
@@ -154,4 +114,43 @@ class _CheckUpdateButtonState extends State<CheckUpdateButton> {
         reserveText: '확인 중…',
         icon: Icons.update_rounded,
       );
+}
+
+class IssueReportTile extends StatelessWidget {
+  const IssueReportTile({super.key});
+
+  @override
+  Widget build(BuildContext context) => SettingsCategoryTile(
+    icon: Icons.bug_report_rounded,
+    title: '문제 신고',
+    description: '신고할 프로젝트 선택',
+    external: false,
+    onTap: () async {
+      final repo = await showDialog<String>(
+        context: context,
+        builder: (dialog) => SimpleDialog(
+          title: const Text('어디에 문제를 신고할까요?'),
+          children: [
+            ListTile(
+              leading: const Icon(Icons.translate_rounded),
+              title: const Text('한글패치 프로젝트'),
+              subtitle: const Text(ApiEndpoints.krRepo),
+              onTap: () => Navigator.pop(dialog, ApiEndpoints.krUrl),
+            ),
+            ListTile(
+              leading: const Icon(Icons.code_rounded),
+              title: const Text('원본 프로젝트'),
+              subtitle: const Text('Predidit/Kazumi'),
+              onTap: () => Navigator.pop(dialog, ApiEndpoints.sourceUrl),
+            ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(dialog),
+              child: const Align(alignment: Alignment.centerRight, child: Text('취소')),
+            ),
+          ],
+        ),
+      );
+      if (context.mounted && repo != null) await openAboutLink(context, '$repo/issues');
+    },
+  );
 }

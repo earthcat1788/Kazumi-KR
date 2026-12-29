@@ -1,20 +1,28 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
-import 'package:kazumi/bean/settings/settings_detail_scaffold.dart';
+import 'package:kazumi/bean/settings/settings_large_app_bar.dart';
+import 'package:kazumi/bean/widget/empty_state_widget.dart';
+import 'package:kazumi/bean/widget/error_widget.dart';
+import 'package:kazumi/bean/widget/expressive_motion.dart';
 import 'package:kazumi/bean/widget/loading_indicator.dart';
+import 'package:kazumi/bean/widget/split_list_row.dart';
+import 'package:kazumi/bean/widget/two_pane_layout.dart';
 import 'package:kazumi/modules/roads/road_module.dart';
 import 'package:kazumi/modules/search/plugin_search_module.dart';
 import 'package:kazumi/pages/plugin_editor/rule_management_widgets.dart';
 import 'package:kazumi/plugins/api_rule_config.dart';
 import 'package:kazumi/plugins/plugins.dart';
 import 'package:kazumi/services/logging/logger.dart';
+import 'package:kazumi/utils/keyboard.dart';
 
-const _h8 = SizedBox(height: 8.0);
-const _h12 = SizedBox(height: 12.0);
+enum _TestStage { response, results, roads }
+
+enum _StageStatus { idle, running, done, failed }
 
 class PluginTestPage extends StatefulWidget {
   const PluginTestPage({
@@ -31,9 +39,6 @@ class PluginTestPage extends StatefulWidget {
 class _PluginTestPageState extends State<PluginTestPage> {
   late final Plugin plugin;
   final testKeywordController = TextEditingController();
-  final searchRawScrollController = ScrollController();
-  final chapterScrollController = ScrollController();
-  final fragmentScrollController = ScrollController();
 
   String searchRaw = "";
   String chapterRaw = "";
@@ -47,6 +52,10 @@ class _PluginTestPageState extends State<PluginTestPage> {
   List<String> chapterDiagnostics = [];
   final Map<int, String> _itemFragmentMap = {};
   int? _shownFragmentIndex;
+
+  /// Defaults to the furthest stage reached.
+  _TestStage? _pickedStage;
+  int _roadIndex = 0;
 
   bool get _hasSearchRaw => searchRaw.isNotEmpty;
 
@@ -71,9 +80,6 @@ class _PluginTestPageState extends State<PluginTestPage> {
   void dispose() {
     _testCancelToken?.cancel();
     testKeywordController.dispose();
-    searchRawScrollController.dispose();
-    chapterScrollController.dispose();
-    fragmentScrollController.dispose();
     super.dispose();
   }
 
@@ -92,6 +98,8 @@ class _PluginTestPageState extends State<PluginTestPage> {
         chapterDiagnostics = [];
         _itemFragmentMap.clear();
         _shownFragmentIndex = null;
+        _pickedStage = null;
+        _roadIndex = 0;
       });
 
   void _toggleFragment(int index) => setState(
@@ -101,7 +109,7 @@ class _PluginTestPageState extends State<PluginTestPage> {
     if (isTesting) return;
     final keyword = testKeywordController.text.trim();
     if (keyword.isEmpty) {
-      setState(() => errorMsg = '테스트할 작품명을 입력하세요.');
+      setState(() => errorMsg = '작품명을 입력하세요');
       return;
     }
     _resetState();
@@ -145,450 +153,367 @@ class _PluginTestPageState extends State<PluginTestPage> {
     }
   }
 
+  _StageStatus _statusOf(_TestStage stage) {
+    final (done, reached) = switch (stage) {
+      _TestStage.response => (_hasSearchRaw, true),
+      _TestStage.results => (_hasSearchData, _hasSearchRaw),
+      _TestStage.roads => (_hasChapters, _hasSearchData && _needChapterParse),
+    };
+    if (done) return _StageStatus.done;
+    if (!_hasRun || !reached) return _StageStatus.idle;
+    return isTesting ? _StageStatus.running : _StageStatus.failed;
+  }
+
+  _TestStage get _stage =>
+      _pickedStage ??
+      _TestStage.values.lastWhere(
+        (stage) => _statusOf(stage) != _StageStatus.idle,
+        orElse: () => _TestStage.response,
+      );
+
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return SettingsDetailScaffold(
-      title: const Text('규칙 테스트'),
-      actions: [
-        IconButton(
-          onPressed: _resetState,
-          icon: const Icon(Icons.restart_alt_rounded),
-          tooltip: '테스트 초기화',
-        ),
-        const SizedBox(width: 8),
-      ],
-      body: SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 900),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  RulePageIntro(
-                    title: plugin.name,
-                    description: RuleModeText.summary(
-                      host: Uri.tryParse(plugin.baseUrl)?.host,
-                      searchMode: plugin.searchMode,
-                      chapterMode: plugin.chapterMode,
-                    ),
-                    icon: Icons.science_outlined,
-                  ),
-                  const SizedBox(height: 20),
-                  RuleSection(
-                    title: '작품을 검색해 보세요',
-                    description: '첫 검색 결과로 회차를 테스트합니다.',
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _buildKeywordInput(),
-                        const SizedBox(height: 16),
-                        Align(
-                          alignment: AlignmentDirectional.centerEnd,
-                          child: FilledButton.icon(
-                            style: FilledButton.styleFrom(
-                                minimumSize: const Size(132, 48)),
-                            onPressed: isTesting ? _resetState : _startTest,
-                            icon: Icon(isTesting
-                                ? Icons.stop_rounded
-                                : Icons.play_arrow_rounded),
-                            label: Text(isTesting ? '테스트 중지' : '테스트 시작'),
-                          ),
-                        ),
-                        if (isTesting) ...[
-                          const SizedBox(height: 16),
-                          const LinearProgressIndicator(),
-                        ],
-                      ],
-                    ),
-                  ),
-                  if (errorMsg.isNotEmpty && !isTesting) ...[
-                    const SizedBox(height: 16),
-                    _buildErrorWidget(theme),
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, constraints) {
+          final twoPane = TwoPaneLayout.fits(constraints);
+          final controls = [
+            SettingsLargeAppBar(
+              title: '규칙 테스트',
+              subtitle: [
+                if (plugin.name.isNotEmpty) plugin.name,
+                if (plugin.baseUrl.isNotEmpty) ruleHostOf(plugin.baseUrl),
+              ].join(' · '),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              sliver: SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 24,
+                  children: [
+                    _buildKeywordField(),
+                    if (twoPane || _hasRun) _buildStages(vertical: twoPane),
                   ],
-                  const SizedBox(height: 20),
-                  _buildExpansionTile(
-                      theme: theme,
-                      number: 1,
-                      title: '검색 요청',
-                      subtitle: _getSearchSubtitle(),
-                      completed: _hasSearchRaw,
-                      expanded: false,
-                      child: _buildSearchContent(theme)),
-                  _h12,
-                  _buildExpansionTile(
-                      theme: theme,
-                      number: 2,
-                      title: '결과 분석',
-                      subtitle: _getParseSubtitle(),
-                      completed: _hasSearchData,
-                      expanded: _hasSearchData,
-                      child: _buildParseContent(theme)),
-                  _h12,
-                  _buildExpansionTile(
-                      theme: theme,
-                      number: 3,
-                      title: '재생 경로',
-                      subtitle: _getChapterSubtitle(),
-                      completed: _hasChapters,
-                      expanded: _hasChapters,
-                      child: _buildChapterContent(theme)),
-                ],
+                ),
               ),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildExpansionTile({
-    required ThemeData theme,
-    required int number,
-    required String title,
-    required String subtitle,
-    required bool completed,
-    required bool expanded,
-    required Widget child,
-  }) {
-    final colors = theme.colorScheme;
-    final failed = _hasRun &&
-        !isTesting &&
-        !completed &&
-        switch (number) {
-          1 => true,
-          2 => _hasSearchRaw,
-          _ => _hasSearchData && _needChapterParse,
-        };
-    final foreground = completed
-        ? colors.onTertiaryContainer
-        : failed
-            ? colors.onErrorContainer
-            : colors.onSurfaceVariant;
-    return Material(
-      color: colors.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(28),
-      clipBehavior: Clip.antiAlias,
-      child: ExpansionTile(
-        key: ValueKey('$number-$_hasRun-$completed'),
-        tilePadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        leading: Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-              color: completed
-                  ? colors.tertiaryContainer
-                  : failed
-                      ? colors.errorContainer
-                      : colors.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(completed ? 20 : 12)),
-          child: Center(
-              child: completed
-                  ? Icon(Icons.check_rounded, color: foreground)
-                  : failed
-                      ? Icon(Icons.error_outline_rounded, color: foreground)
-                      : Text('$number',
-                          style: theme.textTheme.titleMedium
-                              ?.copyWith(color: foreground))),
-        ),
-        title: Text(title,
-            style: theme.textTheme.titleMedium
-                ?.copyWith(fontWeight: FontWeight.w600)),
-        subtitle: Text(subtitle,
-            style: theme.textTheme.bodySmall
-                ?.copyWith(color: colors.onSurfaceVariant)),
-        initiallyExpanded: expanded,
-        shape: const Border(),
-        collapsedShape: const Border(),
-        children: [child],
-      ),
-    );
-  }
-
-  Widget _buildKeywordInput() => TextField(
-        controller: testKeywordController,
-        decoration: ruleInputDecoration(context,
-            label: '테스트 검색어',
-            hint: '작품명 입력',
-            prefix: const Icon(Icons.search_rounded)),
-        enabled: !isTesting,
-        textInputAction: TextInputAction.search,
-        onSubmitted: (_) => _startTest(),
+          ];
+          if (!twoPane) {
+            return Scaffold(
+              body: CustomScrollView(slivers: [
+                ...controls,
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+                  sliver: _buildDetail(),
+                ),
+              ]),
+            );
+          }
+          return TwoPaneLayout(
+            leading: CustomScrollView(slivers: controls),
+            detail: CustomScrollView(
+              key: ValueKey(_stage),
+              slivers: [
+                SliverLayoutBuilder(
+                  builder: (context, pane) => SliverPadding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal:
+                          math.max(16, (pane.crossAxisExtent - 760) / 2),
+                    ).copyWith(top: 16, bottom: 32),
+                    sliver: _buildDetail(),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
       );
 
-  Widget _buildErrorWidget(ThemeData theme) => Container(
-        padding: const EdgeInsets.all(12.0),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.errorContainer,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(Icons.error_outline, color: theme.colorScheme.error, size: 20),
-          const SizedBox(width: 12),
-          Expanded(
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(errorMsg,
-                  style: theme.textTheme.bodyMedium
-                      ?.copyWith(color: theme.colorScheme.onErrorContainer)),
-              _h8,
-              TextButton(
+  Widget _buildKeywordField() {
+    final colors = Theme.of(context).colorScheme;
+    return SearchBar(
+      controller: testKeywordController,
+      readOnly: isTesting,
+      hintText: '작품명',
+      elevation: const WidgetStatePropertyAll(0),
+      constraints: const BoxConstraints(minHeight: 64),
+      padding: const WidgetStatePropertyAll(
+          EdgeInsetsDirectional.only(start: 20, end: 8)),
+      textInputAction: TextInputAction.search,
+      onTap: reopenKeyboard,
+      onSubmitted: (_) => _startTest(),
+      leading: const Icon(Icons.search_rounded),
+      // The search bar tints icons without a color.
+      trailing: [
+        isTesting
+            ? IconButton.filledTonal(
+                tooltip: '테스트 중지',
+                style: IconButton.styleFrom(fixedSize: const Size(64, 48)),
+                onPressed: _resetState,
+                icon: Icon(Icons.stop_rounded,
+                    color: colors.onSecondaryContainer),
+              )
+            : IconButton.filled(
+                tooltip: '테스트 시작',
+                style: IconButton.styleFrom(fixedSize: const Size(64, 48)),
                 onPressed: _startTest,
-                style: TextButton.styleFrom(
-                    backgroundColor:
-                        theme.colorScheme.error.withValues(alpha: 0.1)),
-                child: Text('다시 테스트',
-                    style:
-                        TextStyle(color: theme.colorScheme.onErrorContainer)),
+                icon: Icon(Icons.play_arrow_rounded, color: colors.onPrimary),
               ),
-            ]),
-          ),
-        ]),
-      );
-
-  Widget _buildLoading(ThemeData theme) => Center(
-        child: LoadingIndicator(
-          color: theme.colorScheme.primary,
-        ),
-      );
-
-  Widget _buildEmpty(String text, ThemeData theme, {bool isError = false}) =>
-      Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          child: Text(
-            text,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: isError
-                  ? theme.colorScheme.error
-                  : theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ),
-      );
-
-  String _getSearchSubtitle() {
-    if (isTesting && !_hasSearchRaw) return '사이트 요청 중…';
-    if (!_hasSearchRaw) return _hasRun ? '응답 없음' : '시작 대기 중';
-    return '${plugin.searchMode == RuleMode.api ? 'JSON' : 'HTML'}길이: ${searchRaw.length} 문자';
+      ],
+    );
   }
 
-  Widget _codePanel(String raw, ThemeData theme,
-      {ScrollController? controller}) {
-    return Container(
-      decoration: BoxDecoration(
-          color: theme.colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(16)),
-      child: Column(
+  Widget _buildStages({required bool vertical}) {
+    final episodes =
+        chapters?.fold(0, (count, road) => count + road.data.length) ?? 0;
+    final tiles = [
+      for (final (stage, icon, value, label) in [
+        (
+          _TestStage.response,
+          Icons.language_rounded,
+          _hasSearchRaw ? _compactCount(searchRaw.length) : null,
+          '응답 글자 수'
+        ),
+        (
+          _TestStage.results,
+          Icons.format_list_bulleted_rounded,
+          _hasSearchRaw ? '${searchRes?.data.length ?? 0}' : null,
+          '검색 결과'
+        ),
+        (
+          _TestStage.roads,
+          Icons.video_library_rounded,
+          chapters == null ? null : '${chapters!.length}',
+          episodes > 0
+              ? '경로 · $episodes화'
+              : _needChapterParse
+                  ? '재생 경로'
+                  : '재생 경로 분석 불필요'
+        ),
+      ])
+        _StageTile(
+          icon: icon,
+          value: value,
+          label: label,
+          status: _statusOf(stage),
+          selected: _hasRun && _stage == stage,
+          vertical: vertical,
+          first: stage == _TestStage.values.first,
+          last: stage == _TestStage.values.last,
+          onTap: _hasRun ? () => setState(() => _pickedStage = stage) : null,
+        ),
+    ];
+    if (vertical) {
+      return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(left: 16, right: 4, top: 4),
-            child: Row(children: [
-              Expanded(child: Text('응답 내용', style: theme.textTheme.labelLarge)),
-              IconButton(
-                  tooltip: '응답 복사',
-                  onPressed: () async {
-                    try {
-                      await Clipboard.setData(ClipboardData(text: raw));
-                      if (mounted) {
-                        KazumiDialog.showToast(
-                            context: context, message: '응답을 복사했습니다');
-                      }
-                    } catch (_) {
-                      if (mounted) {
-                        KazumiDialog.showToast(
-                            context: context, message: '복사 실패. 다시 시도하세요');
-                      }
-                    }
-                  },
-                  icon: const Icon(Icons.copy_rounded, size: 18)),
-            ]),
+        spacing: splitListRowGap,
+        children: tiles,
+      );
+    }
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: splitListRowGap,
+        children: [for (final tile in tiles) Expanded(child: tile)],
+      ),
+    );
+  }
+
+  static String _compactCount(int count) => count < 1000
+      ? '$count'
+      : '${(count / 1000).toStringAsFixed(count < 10000 ? 1 : 0)}K';
+
+  Widget _buildDetail() {
+    if (errorMsg.isNotEmpty && !isTesting) return _fill(_buildError());
+    if (!_hasRun) {
+      return _fill(const GeneralEmptyState(
+        icon: Icons.science_rounded,
+        title: '작품명을 입력해 테스트를 시작하세요',
+      ));
+    }
+    return switch (_statusOf(_stage)) {
+      _StageStatus.running =>
+        _fill(const Center(child: LoadingIndicator(size: 64))),
+      _StageStatus.idle => _fill(GeneralEmptyState(
+          icon: Icons.hourglass_empty_rounded,
+          title: _stage == _TestStage.roads && !_needChapterParse
+              ? '회차 규칙 미입력'
+              : '이전 단계 완료 대기 중',
+        )),
+      _StageStatus.failed => SliverList.list(children: [
+          GeneralEmptyState(
+            icon: Icons.search_off_rounded,
+            title: switch (_stage) {
+              _TestStage.response => '응답 없음',
+              _TestStage.results => '결과를 찾지 못했습니다',
+              _TestStage.roads => '재생 경로를 찾지 못했습니다',
+            },
           ),
-          SizedBox(
-            height: 220,
-            child: Scrollbar(
-              controller: controller,
-              child: SingleChildScrollView(
-                controller: controller,
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                child: SelectableText(raw,
-                    style: theme.textTheme.bodySmall
-                        ?.copyWith(fontFamily: 'monospace')),
-              ),
-            ),
+          _buildDiagnostics(_stage == _TestStage.roads
+              ? chapterDiagnostics
+              : searchDiagnostics),
+        ]),
+      _StageStatus.done => switch (_stage) {
+          _TestStage.response => _buildResponses(),
+          _TestStage.results => _buildResults(),
+          _TestStage.roads => _buildRoads(),
+        },
+    };
+  }
+
+  static Widget _fill(Widget child) =>
+      SliverFillRemaining(hasScrollBody: false, child: child);
+
+  Widget _buildResponses() => SliverList.list(children: [
+        _CodePanel(
+          title: '검색 응답',
+          code: _formattedRaw(searchRaw,
+              isJson: plugin.searchMode == RuleMode.api),
+        ),
+        if (chapterRaw.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          _CodePanel(
+            title: '회차 응답',
+            code: _formattedRaw(chapterRaw,
+                isJson: plugin.chapterMode == RuleMode.api),
           ),
         ],
+      ]);
+
+  Widget _buildResults() {
+    final items = searchRes!.data;
+    return SliverMainAxisGroup(slivers: [
+      SliverToBoxAdapter(child: _buildDiagnostics(searchDiagnostics)),
+      SliverList.separated(
+        itemCount: items.length,
+        separatorBuilder: (_, _) => const SizedBox(height: splitListRowGap),
+        itemBuilder: (context, index) => SplitListRow(
+          first: index == 0,
+          last: index == items.length - 1,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildLinkRow(
+                title: items[index].name,
+                url: items[index].src,
+                trailing: IconButton(
+                  onPressed: isTesting ? null : () => _toggleFragment(index),
+                  isSelected: _shownFragmentIndex == index,
+                  icon: const Icon(Icons.code_rounded),
+                  tooltip: _shownFragmentIndex == index ? '일치 부분 숨기기' : '일치 부분 보기',
+                ),
+              ),
+              if (_shownFragmentIndex == index)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                  child: _CodePanel(
+                    title: '일치 구간',
+                    code: _itemFragmentMap[index] ?? '일치하는 부분 없음',
+                    height: 200,
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
-    );
-  }
-
-  Widget _buildSearchContent(ThemeData theme) {
-    if (isTesting && !_hasSearchRaw) return _buildLoading(theme);
-    if (!_hasSearchRaw) return _buildEmpty('검색어 입력 후 누르세요 · 〈테스트 시작〉.', theme);
-    return _codePanel(
-        _formattedRaw(searchRaw, isJson: plugin.searchMode == RuleMode.api),
-        theme,
-        controller: searchRawScrollController);
-  }
-
-  String _getParseSubtitle() {
-    if (isTesting && !_hasSearchRaw) return '검색 응답 대기 중';
-    if (!_hasSearchRaw) return _hasRun ? '유효한 응답 대기 중' : '시작 대기 중';
-    if (!_hasSearchData) return '분석 결과 없음';
-    final skipped =
-        searchDiagnostics.isEmpty ? '' : ', 건너뛰기 ${searchDiagnostics.length} 건';
-    return '분석 결과 ${searchRes?.data.length ?? 0} 건$skipped';
-  }
-
-  Widget _buildParseContent(ThemeData theme) {
-    if (isTesting && !_hasSearchRaw) return _buildLoading(theme);
-    if (!_hasSearchRaw) return _buildEmpty('먼저 검색 요청 테스트를 완료하세요', theme);
-    if (!_hasSearchData) return _buildEmpty('검색 결과를 분석하지 못했습니다', theme, isError: true);
-
-    return Column(children: [
-      _buildDiagnosticsWidget(searchDiagnostics, theme),
-      ListView.builder(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        itemCount: searchRes!.data.length,
-        itemBuilder: (_, i) =>
-            _buildSearchItemCard(searchRes!.data[i], i, theme),
-      ),
-      _h8,
     ]);
   }
 
-  Widget _buildDiagnosticsWidget(List<String> diagnostics, ThemeData theme) {
+  Widget _buildRoads() {
+    final roads = chapters!;
+    final road = roads[_roadIndex];
+    return SliverMainAxisGroup(slivers: [
+      SliverToBoxAdapter(child: _buildDiagnostics(chapterDiagnostics)),
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final (index, road) in roads.indexed)
+              ChoiceChip(
+                label: Text('${road.name} · ${road.data.length}'),
+                selected: index == _roadIndex,
+                onSelected: (_) => setState(() => _roadIndex = index),
+              ),
+          ]),
+        ),
+      ),
+      SliverList.separated(
+        itemCount: road.identifier.length,
+        separatorBuilder: (_, _) => const SizedBox(height: splitListRowGap),
+        itemBuilder: (context, index) => SplitListRow(
+          first: index == 0,
+          last: index == road.identifier.length - 1,
+          child: _buildLinkRow(
+            title: road.identifier[index],
+            url: index < road.data.length ? road.data[index] : '',
+          ),
+        ),
+      ),
+    ]);
+  }
+
+  Widget _buildLinkRow({
+    required String title,
+    required String url,
+    Widget? trailing,
+  }) {
+    final text = Theme.of(context).textTheme;
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding:
+          EdgeInsetsDirectional.fromSTEB(16, 12, trailing == null ? 16 : 4, 12),
+      child: Row(spacing: 12, children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title,
+                  style:
+                      text.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+              SelectableText(url,
+                  style:
+                      text.bodySmall?.copyWith(color: colors.onSurfaceVariant)),
+            ],
+          ),
+        ),
+        if (trailing != null) trailing,
+      ]),
+    );
+  }
+
+  Widget _buildError() => _hasRun
+      ? GeneralErrorWidget(
+          title: '테스트 실패',
+          errMsg: errorMsg,
+          onRetry: _startTest,
+        )
+      : GeneralEmptyState(icon: Icons.edit_rounded, title: errorMsg);
+
+  Widget _buildDiagnostics(List<String> diagnostics) {
     if (diagnostics.isEmpty) return const SizedBox.shrink();
+    final text = Theme.of(context).textTheme;
+    final colors = Theme.of(context).colorScheme;
     return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(bottom: 8.0),
-      padding: const EdgeInsets.all(12.0),
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: theme.colorScheme.errorContainer,
-        borderRadius: BorderRadius.circular(20),
+        color: colors.errorContainer,
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 4,
         children: [
-          Row(children: [
-            Icon(Icons.warning_amber_outlined,
-                color: theme.colorScheme.error, size: 20),
-            const SizedBox(width: 8.0),
-            Expanded(
-                child: Text('일부 노드를 건너뛰었습니다(${diagnostics.length})',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onErrorContainer,
-                        fontWeight: FontWeight.w500))),
-          ]),
-          _h8,
-          ...diagnostics.map(
-            (message) => Padding(
-              padding: const EdgeInsets.only(bottom: 4.0),
-              child: SelectableText(message,
-                  style: theme.textTheme.bodySmall
-                      ?.copyWith(color: theme.colorScheme.onErrorContainer)),
-            ),
+          Text(
+            '건너뛰기 ${diagnostics.length} 개 노드',
+            style: text.titleSmall?.copyWith(color: colors.onErrorContainer),
           ),
+          for (final message in diagnostics)
+            SelectableText(
+              message,
+              style: text.bodySmall?.copyWith(color: colors.onErrorContainer),
+            ),
         ],
       ),
-    );
-  }
-
-  Widget _buildSearchItemCard(SearchItem item, int i, ThemeData theme) {
-    final isShowingFragment = _shownFragmentIndex == i;
-    final fragment = _itemFragmentMap[i] ?? '일치하는 부분 없음';
-
-    return Column(children: [
-      Card(
-        margin: const EdgeInsets.only(bottom: 8.0),
-        elevation: 0,
-        color: theme.colorScheme.surfaceContainerHighest,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        child: Padding(
-          padding: const EdgeInsets.all(12.0),
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-              Expanded(
-                child: Text(
-                  '${i + 1}：${item.name}',
-                  style: theme.textTheme.titleMedium
-                      ?.copyWith(fontWeight: FontWeight.w500),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              IconButton(
-                onPressed: isTesting ? null : () => _toggleFragment(i),
-                icon: Icon(
-                  isShowingFragment ? Icons.keyboard_arrow_up : Icons.code,
-                  size: 18,
-                  color: theme.colorScheme.primary,
-                ),
-                tooltip: isShowingFragment ? '일치 부분 숨기기' : '일치 부분 보기',
-              ),
-            ]),
-            _h8,
-            Text('링크: ${item.src}',
-                style: theme.textTheme.bodySmall
-                    ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-          ]),
-        ),
-      ),
-      if (isShowingFragment)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child:
-              _codePanel(fragment, theme, controller: fragmentScrollController),
-        ),
-    ]);
-  }
-
-  String _getChapterSubtitle() {
-    if (!_hasRun) return '시작 대기 중';
-    if (isTesting) return _hasSearchData ? '재생 경로 가져오는 중…' : '검색 결과 대기 중';
-    if (!_hasSearchData) return '유효한 검색 결과 대기 중';
-    if (!_needChapterParse) return '회차 분석 불필요';
-    if (chapters == null) return '회차 데이터 없음';
-    final skipped =
-        chapterDiagnostics.isEmpty ? '' : ', 건너뛰기 ${chapterDiagnostics.length} 건';
-    return '가져옴 · ${chapters?.length ?? 0} 개 재생 경로$skipped';
-  }
-
-  Widget _buildChapterContent(ThemeData theme) {
-    if (!_needChapterParse) return _buildEmpty('회차 규칙 미입력', theme);
-    if (isTesting) return _buildLoading(theme);
-    if (!_hasSearchData) return _buildEmpty('먼저 유효한 결과를 분석하세요', theme);
-    if (chapters == null) return _buildEmpty('회차 데이터 없음', theme, isError: true);
-    if (!_hasChapters) return _buildEmpty('사용 가능한 회차 없음', theme, isError: true);
-
-    return Column(
-      children: [
-        _buildDiagnosticsWidget(chapterDiagnostics, theme),
-        if (chapterRaw.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: _codePanel(
-                _formattedRaw(chapterRaw,
-                    isJson: plugin.chapterMode == RuleMode.api),
-                theme),
-          ),
-        Container(
-          padding: const EdgeInsets.all(8.0),
-          height: 280,
-          child: ListView.builder(
-            controller: chapterScrollController,
-            itemCount: chapters?.length ?? 0,
-            itemBuilder: (_, i) => _buildChapterCard(chapters![i], i, theme),
-          ),
-        ),
-      ],
     );
   }
 
@@ -600,49 +525,172 @@ class _PluginTestPageState extends State<PluginTestPage> {
       return raw;
     }
   }
+}
 
-  Widget _buildChapterCard(Road road, int i, ThemeData theme) => Card(
-        margin: const EdgeInsets.only(bottom: 8.0),
-        elevation: 0,
-        color: theme.colorScheme.surfaceContainerHighest,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        child: Padding(
-          padding: const EdgeInsets.all(12.0),
-          child: Column(
+class _StageTile extends StatelessWidget {
+  const _StageTile({
+    required this.icon,
+    required this.value,
+    required this.label,
+    required this.status,
+    required this.selected,
+    required this.vertical,
+    required this.first,
+    required this.last,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String? value;
+  final String label;
+  final _StageStatus status;
+  final bool selected;
+  final bool vertical;
+  final bool first;
+  final bool last;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final failed = status == _StageStatus.failed;
+    final (background, foreground) = failed
+        ? (colors.errorContainer, colors.onErrorContainer)
+        : selected
+            ? (colors.tertiaryContainer, colors.onTertiaryContainer)
+            : (colors.surfaceContainerLow, colors.onSurface);
+    final figure = SizedBox(
+      height: MediaQuery.textScalerOf(context).scale(40),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: switch (value) {
+          _ when status == _StageStatus.running =>
+            const LoadingIndicator(size: 36),
+          null => Icon(icon, size: 28, color: colors.onSurfaceVariant),
+          final value => FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                value,
+                style: (vertical ? text.headlineSmall : text.headlineLarge)
+                    ?.copyWith(color: foreground, fontWeight: FontWeight.w700),
+              ),
+            ),
+        },
+      ),
+    );
+    final caption = FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(label, style: text.labelLarge?.copyWith(color: foreground)),
+    );
+    return Semantics(
+      selected: selected,
+      child: SpringBuilder(
+        value: selected ? 1 : 0,
+        spring: ExpressiveMotion.fastSpatial,
+        builder: (context, progress, child) {
+          Radius radius(bool outer) => Radius.circular(
+              (outer ? 16 : 4) * (1 - progress) + 28 * progress);
+          return Material(
+            color: background,
+            borderRadius: BorderRadius.only(
+              topLeft: radius(first),
+              topRight: radius(vertical ? first : last),
+              bottomLeft: radius(vertical ? last : first),
+              bottomRight: radius(last),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: child,
+          );
+        },
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: vertical
+                ? const EdgeInsets.symmetric(horizontal: 24, vertical: 20)
+                : const EdgeInsets.all(16),
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  '재생 경로 ${i + 1}: ${road.name}',
-                  style: theme.textTheme.titleMedium
-                      ?.copyWith(fontWeight: FontWeight.w500),
-                ),
-                _h8,
-                Text('회차 수: ${road.data.length}',
-                    style: theme.textTheme.bodySmall
-                        ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-                _h8,
-                SizedBox(
-                  width: double.infinity,
-                  height: 120,
-                  child: SingleChildScrollView(
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          ...road.identifier.asMap().entries.map(
-                                (e) => Padding(
-                                  padding: const EdgeInsets.only(bottom: 6),
-                                  child: SelectableText(
-                                    '${e.key + 1}. ${e.value}\n'
-                                    '${e.key < road.data.length ? road.data[e.key] : ''}',
-                                    style: theme.textTheme.bodySmall,
-                                  ),
-                                ),
-                              ),
-                        ]),
-                  ),
-                ),
-              ]),
+              spacing: 4,
+              children: [figure, caption],
+            ),
+          ),
         ),
-      );
+      ),
+    );
+  }
+}
+
+class _CodePanel extends StatefulWidget {
+  const _CodePanel({
+    required this.title,
+    required this.code,
+    this.height = 360,
+  });
+
+  final String title;
+  final String code;
+  final double height;
+
+  @override
+  State<_CodePanel> createState() => _CodePanelState();
+}
+
+class _CodePanelState extends State<_CodePanel> {
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  Future<void> _copy() async {
+    try {
+      await Clipboard.setData(ClipboardData(text: widget.code));
+      if (mounted) KazumiDialog.showToast(context: context, message: '복사했습니다');
+    } catch (_) {
+      if (mounted) {
+        KazumiDialog.showToast(context: context, message: '복사 실패, 다시 시도하세요');
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final colors = Theme.of(context).colorScheme;
+    return Material(
+      color: colors.surfaceContainerHighest,
+      borderRadius: BorderRadius.circular(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 4, 0),
+            child: Row(children: [
+              Expanded(child: Text(widget.title, style: text.titleSmall)),
+              IconButton(
+                tooltip: '복사${widget.title}',
+                onPressed: _copy,
+                icon: const Icon(Icons.copy_rounded, size: 20),
+              ),
+            ]),
+          ),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: widget.height),
+            child: Scrollbar(
+              controller: _scroll,
+              child: SingleChildScrollView(
+                controller: _scroll,
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                child: SelectableText(widget.code,
+                    style: text.bodySmall?.copyWith(fontFamily: 'monospace')),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

@@ -32,6 +32,7 @@ abstract class _SearchPageController with Store {
   int _term=0;
   int _searchOffset = 0;
   int _searchGeneration = 0;
+  String? _recordedInput;
 
   bool hasMoreSearchResults = true;
 
@@ -40,6 +41,9 @@ abstract class _SearchPageController with Store {
 
   @observable
   bool isTimeOut = false;
+
+  @observable
+  SearchFilterState filters = const SearchFilterState();
 
   @observable
   bool notShowWatchedBangumis = false;
@@ -69,6 +73,7 @@ abstract class _SearchPageController with Store {
     searchHistories.addAll(histories);
   }
 
+  /// `refine` replaces the last history entry instead of adding one.
   @action
   Future<void> searchBangumi(String input, {String type = 'add'}) async {
     if (type == 'add' && (isLoading || !hasMoreSearchResults)) return;
@@ -80,7 +85,13 @@ abstract class _SearchPageController with Store {
       _searchOffset = 0;
       hasMoreSearchResults = true;
       if (!_collectRepository.getPrivateMode() && input.trim().isNotEmpty) {
+        final previous = _recordedInput;
+        if (type == 'refine' && previous != null) {
+          await _searchHistoryRepository.deleteDuplicates(previous);
+        }
         await _searchHistoryRepository.deleteDuplicates(input);
+        if (generation != _searchGeneration) return;
+        _recordedInput = input;
         if (_searchHistoryRepository.isHistoryFull(10)) {
           await _searchHistoryRepository.deleteOldest();
         }
@@ -146,8 +157,7 @@ abstract class _SearchPageController with Store {
       }
     } while (hasMoreSearchResults && pagesFetched < _maxPagesPerSearch + _terms.length - 1);
     isLoading = false;
-    isTimeOut =
-        bangumiList.isEmpty && (pagesFetched == 0 || !hasMoreSearchResults);
+    isTimeOut = bangumiList.isEmpty && pagesFetched == 0;
   }
 
   @action
@@ -208,6 +218,9 @@ abstract class _SearchPageController with Store {
       isImageSearching = false;
     }
   }
+
+  @action
+  void setFilters(SearchFilterState value) => filters = value;
 
   @action
   Future<void> setNotShowWatchedBangumis(bool value) async {

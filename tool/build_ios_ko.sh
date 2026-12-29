@@ -9,7 +9,7 @@ xcodebuild -version
 flutter --version
 bash tool/prepare_font.sh
 flutter pub get
-flutter test test/sync_preview_test.dart
+flutter test test/sync_preview_test.dart test/korean_release_test.dart
 if [[ -n "${DANDANAPI_APPID:-}" && -n "${DANDANAPI_KEY:-}" ]]; then echo "DanDanPlay configured"; else echo "DanDanPlay missing credentials"; fi
 python3 tool/gamer_index.py
 dart tool/check_gamer.dart
@@ -34,7 +34,7 @@ assets="$stage/Payload/Runner.app/Frameworks/App.framework/flutter_assets"
 test -s "$assets/assets/fonts/NotoSansCJKkr-Regular.otf"
 grep -q 'NotoSansCJKkr' "$assets/FontManifest.json"
 grep -q '사용하기 전에' "$assets/assets/statements/statements.txt"
-out="$PWD/build/Kazumi_2.5.1_KO_unsigned.ipa"
+out="$PWD/build/Kazumi_2.5.2_KO_unsigned.ipa"
 (cd "$stage" && zip -qry result.ipa Payload && unzip -tq result.ipa)
 mv "$stage/result.ipa" "$out"
 shasum -a 256 "$out"
