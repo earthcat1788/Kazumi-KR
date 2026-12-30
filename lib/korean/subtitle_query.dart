@@ -1,4 +1,5 @@
 import 'episode_match.dart';
+import 'subtitle_language.dart';
 import 'tmdb.dart';
 
 /// The selected episode belongs to the broadcast season. TMDB sometimes
@@ -51,7 +52,7 @@ class SubtitleQuery {
   /// Only the free-text provider uses decorated keywords. APIs receive
   /// season_number and episode_number separately from the series name.
   List<String> keywords({
-    required bool english,
+    required SubtitleStage stage,
     required String original,
     required String en,
     required Iterable<String> alternatives,
@@ -61,7 +62,17 @@ class SubtitleQuery {
     final compact = korean.replaceAll(RegExp(r'\s+'), '');
     final names = <String>{korean, name, main, ...alternatives.map(clean)}..remove('');
     final terms = <String>{
-      if (english) ...[
+      if (stage == SubtitleStage.japanese) ...[
+        if (!movie) '$name 第${episode}話',
+        name, '$name 日本語字幕',
+        if (!movie) '${base(name)} $code',
+        if (!movie) '${base(main)} $code',
+        '$main Japanese subtitles',
+      ] else if (stage == SubtitleStage.all) ...[
+        if (!movie) '${base(main)} $code',
+        if (!movie) '${base(name)} $code',
+        main, name, korean, if (!movie) display,
+      ] else if (stage == SubtitleStage.english) ...[
         if (!movie) '${base(main)} $code',
         main, '$main subtitles', '$name srt',
       ] else ...[
@@ -77,7 +88,7 @@ class SubtitleQuery {
       for (final n in names) n.replaceAll(RegExp(r'\s+'), ''),
       for (final n in names) n.replaceAll(RegExp(r'[^\w가-힣ぁ-ヿ一-龥]+'), ' ').trim(),
     }..remove('');
-    return terms.take(18).toList();
+    return terms.take(stage == SubtitleStage.korean ? 18 : 10).toList();
   }
 
   bool matchesEpisode(String name) {

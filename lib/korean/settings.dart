@@ -1,4 +1,5 @@
 import 'cache_size.dart';
+import 'subtitle_language.dart';
 import 'package:kazumi/utils/dandan_credentials.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
@@ -69,7 +70,7 @@ class _KoreanSettingsState extends State<KoreanSettings>{
           ])),
         ]),
         const Divider(),
-        const ListTile(title:Text('댓글 번역 방식'),subtitle:Text('외부 영어 자막에도 적용됩니다. GPT API는 전송 전 확인하고 ChatGPT 직접 번역은 한 회차를 통째로 복사하거나 공유한 뒤 번역 파일을 적용하세요.')),
+        const ListTile(title:Text('댓글 번역 방식'),subtitle:Text('외국어 자막에도 적용됩니다. GPT API는 전송 전 확인하고 ChatGPT 직접 번역은 한 회차를 통째로 복사하거나 공유한 뒤 번역 파일을 적용하세요.')),
         for(final e in {'apple':'Apple 기기 내 번역 · 기본','manual':'ChatGPT 무료 · 직접 번역','gpt':'GPT API · 자동 번역'}.entries)
           ListTile(leading:Icon(Ko.engine==e.key?Icons.radio_button_checked:Icons.radio_button_unchecked),
             title:Text(e.value),onTap:()async{
@@ -116,9 +117,9 @@ class _KoreanSettingsState extends State<KoreanSettings>{
           TextButton(onPressed:()=>launchUrl(Uri.parse('https://www.themoviedb.org/settings/api'),mode:LaunchMode.externalApplication),child:const Text('TMDB 키 관리')),
         ]),
         const Divider(),
-        _serviceCard(context, Icons.subtitles_outlined, '외부 한글 자막 API 키', [
-          SwitchListTile(title:const Text('외부 한글 자막 자동 검색'),value:Ko.prefs?.getBool('ko.autoSearch')??false,
-            subtitle:const Text('재생할 때 작품명과 회차를 곰랩 및 키를 등록한 사이트에 전송합니다. 한글 자막이 없으면 영어 자막을 검색합니다. 한 건만 정확히 일치하면 자동 적용하고 여러 건이면 목록을 보여 줍니다.'),
+        _serviceCard(context, Icons.subtitles_outlined, '외부 자막 API 키', [
+          SwitchListTile(title:const Text('외부 자막 자동 검색'),value:Ko.prefs?.getBool('ko.autoSearch')??false,
+            subtitle:const Text('재생할 때 작품명과 회차를 곰랩 및 키를 등록한 사이트에 전송합니다. $subtitleOrder 순서로 찾습니다. 정확히 일치하는 파일이 한 건뿐이면 자동 적용합니다. 결과 목록에서 다음 언어로 넘어갈 수도 있습니다.'),
             onChanged:(v)=>Ko.change('autoSearch',v)),
           const ServiceKey('subdl','SubDL'),
           const ServiceKey('opensubtitles','OpenSubtitles'),

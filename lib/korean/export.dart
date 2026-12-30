@@ -8,18 +8,30 @@ String compactCaption(String input)=>input
 
 typedef _Export=({String label,String suffix,String body});
 
+// The legacy English and Arabic files predate the per-episode language list.
+Map<String,String> _foreignCaptions(_Finder finder){
+  final box=LocalKo.box;
+  final codes={'en','ja','ar',...?box?.get('languages.${finder.cache}')?.split(',')};
+  final found=<String,String>{};
+  for(final code in codes){
+    if(code.isEmpty||code=='ko'||subtitleLanguage(code)!=code)continue;
+    final body=box?.get(subtitleStorage(finder.cache,code));
+    if(body!=null)found[code]=body;
+  }
+  return found;
+}
+
 List<_Export> _savedCaptions(_Finder finder){
   final box=LocalKo.box;
   final ko=box?.get(finder.cache);
 
   final files=<_Export>[];
   if(ko!=null)files.add((label:'한국어',suffix:'ko',body:ko));
-  for(final lang in ['en','ar']){
-    final en=box?.get('$lang.${finder.cache}');
-    if(en==null)continue;
-    final label=lang=='ar'?'아랍어':'영어';
-    files.add((label:'$label 원본',suffix:lang,body:en));
-    final hash=LocalKo.hash(en);
+  for(final original in _foreignCaptions(finder).entries){
+    final lang=original.key;
+    final label=subtitleLabel(lang);
+    files.add((label:'$label 원본',suffix:lang,body:original.value));
+    final hash=LocalKo.hash(original.value);
     for(final entry in {'gpt':'GPT API','manual':'ChatGPT'}.entries){
       final translated=box?.get('caption.${entry.key}.$hash');
       if(translated!=null)files.add((label:'한국어 · $label ${entry.value} 번역',suffix:'$lang.${entry.key}.ko',body:translated));

@@ -3,6 +3,7 @@ import 'dart:io';
 import '../lib/korean/title_catalog.dart';
 import '../lib/korean/tmdb.dart';
 import '../lib/korean/subtitle_query.dart';
+import '../lib/korean/subtitle_language.dart';
 import '../lib/korean/episode_match.dart';
 
 void check(bool ok, String label) {
@@ -25,7 +26,7 @@ Future<void> main() async {
       originals:['僕の心のヤバイやつ 第2期', dangers.original, '我心里危险的东西 第二季'],
       mappedSeason:dangers.season, firstEpisode:dangers.episode);
   final q = selected(1);
-  final terms = q.keywords(english:false, original:dangers.original, en:en,
+  final terms = q.keywords(stage:SubtitleStage.korean, original:dangers.original, en:en,
       alternatives:[stale, '내마위 2기']);
   check(q.code=='S02E01' && q.season==2 && q.episode==1 && selected(2).code=='S02E02' &&
       selected(13).code=='S02E13' && selected(13).display=='$seasonName 13화',
@@ -37,7 +38,7 @@ Future<void> main() async {
   print('GOM query fixture ${terms.take(7).join(" · ")}');
   final api = q.apiNames([en, dangers.original, stale, '']);
   check(api.length==3 && api.containsAll({series,en,'僕の心のヤバイやつ'}) &&
-      q.keywords(english:true,original:dangers.original,en:en,alternatives:[stale]).first=='$en S02E01',
+      q.keywords(stage:SubtitleStage.english,original:dangers.original,en:en,alternatives:[stale]).first=='$en S02E01',
       'API names and English backup without offset or duplicated season');
   check(['$series 2기 1화.smi','내마위2기01화.smi','$series 시즌 2 제1화','$en.S02E01.srt','第2期 第01話.ass'].every(q.matchesEpisode) &&
       !['$series 1기 1화.smi','$series 2기 11화','$series 2기 13화','$series 1화','S01E13','第2期','第2クール'].any(q.matchesEpisode) &&

@@ -1,5 +1,6 @@
 import 'package:html/parser.dart' as html;
 import 'episode_match.dart';
+import 'subtitle_language.dart';
 
 Uri? subdlPage(String input){
   final u=Uri.tryParse(input.trim());
@@ -12,9 +13,9 @@ typedef MobileFile=({String label,String url});
 ({String lang,List<MobileFile> files}) mobileFiles(String page,int season,int episode){
   final doc=html.parse(page);
   final heading='${doc.querySelector("title")?.text??""} ${doc.querySelectorAll("h3").map((n)=>n.text).join(" ")}';
-  final language=RegExp(r'\b(Arabic|English|Korean)\s+Subtitle',caseSensitive:false).firstMatch(heading)?[1]?.toLowerCase();
-  final lang=const {'arabic':'ar','english':'en','korean':'ko'}[language];
-  if(lang==null)throw const FormatException('페이지에서 지원 언어를 확인하지 못했습니다.');
+  final language=RegExp(r'(?:^|\bDownload\s+)([a-zA-Z() /-]{2,45}?)\s+Subtitles?\b',caseSensitive:false)
+      .firstMatch(heading.trim())?[1];
+  final lang=subtitleLanguage(language?.replaceFirst(RegExp(r'^Download\s+',caseSensitive:false),''));
   final found=<MobileFile>[];
   final seen=<String>{};
   for(final a in doc.querySelectorAll('a[href]')){

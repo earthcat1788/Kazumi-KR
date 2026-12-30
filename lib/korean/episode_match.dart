@@ -1,3 +1,5 @@
+import 'subtitle_language.dart';
+
 // Positive episode evidence only. A season number alone is never an episode.
 int? episodeOf(String text){
   for(final re in [
@@ -29,7 +31,7 @@ int storedSeasonOf(String text){
   return int.tryParse(m?[1]??m?[2]??RegExp(r'(?:第|season\s*)(\d+)',caseSensitive:false).firstMatch(text)?[1]??'')??1;
 }
 
-typedef SubFile=({String path,String name,bool exact});
+typedef SubFile=({String path,String name,String language,bool exact});
 List<SubFile> subFiles(Map row,int season,int episode,String lang,{bool movie=false,bool requireLanguage=false}){
   int? numOf(dynamic value)=>int.tryParse('$value');
   final out=<SubFile>[];
@@ -43,9 +45,11 @@ List<SubFile> subFiles(Map row,int season,int episode,String lang,{bool movie=fa
     if(file is! Map)continue;
     final path=file['url']?.toString()??'';
     if(!path.startsWith('/subtitle/')||path.contains('..'))continue;
-    final language=(file['language']??row['language']??row['lang']??'').toString().toLowerCase();
-    if(language.isEmpty&&requireLanguage)continue;
-    if(language.isNotEmpty&&!(lang=='ar'?['ar','ara','arabic','العربية']:lang=='en'?['en','eng','english']:['ko','kor','korean','한국어']).contains(language))continue;
+    final raw = [file['lang'],file['language'],row['lang'],row['language']]
+        .where((v)=>v!=null && v.toString().trim().isNotEmpty).firstOrNull;
+    if(raw==null&&requireLanguage)continue;
+    final language=subtitleLanguage(raw,fallback:lang.isEmpty?'und':lang);
+    if(lang.isNotEmpty&&language!=lang)continue;
     final fileName=(file['name']??'').toString();
     if(RegExp(r'\.(txt|nfo|url|exe|jpg|png)$',caseSensitive:false).hasMatch(fileName))continue;
     final release=(file['release_name']??'').toString();
@@ -67,7 +71,7 @@ List<SubFile> subFiles(Map row,int season,int episode,String lang,{bool movie=fa
         exact=numbers.isNotEmpty&&!uncertain&&(season==1||seasons.contains(season));
       }
     }
-    out.add((path:path,name:label.isEmpty?path:label.join(' · '),exact:exact));
+    out.add((path:path,name:label.isEmpty?path:label.join(' · '),language:language,exact:exact&&language!='und'));
   }
   return out;
 }
