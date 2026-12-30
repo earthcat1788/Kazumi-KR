@@ -9,7 +9,7 @@ xcodebuild -version
 flutter --version
 bash tool/prepare_font.sh
 flutter pub get
-flutter test test/sync_preview_test.dart test/korean_release_test.dart
+flutter test test/sync_preview_test.dart test/korean_release_test.dart test/korean_settings_test.dart
 if [[ -n "${DANDANAPI_APPID:-}" && -n "${DANDANAPI_KEY:-}" ]]; then echo "DanDanPlay configured"; else echo "DanDanPlay missing credentials"; fi
 python3 tool/gamer_index.py
 dart tool/check_gamer.dart

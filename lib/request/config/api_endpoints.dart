@@ -30,7 +30,7 @@ class ApiEndpoints {
   static const krRepo = 'earthcat1788/Kazumi-KR';
   static const krUrl = 'https://github.com/$krRepo';
   static const krReleases = '$krUrl/releases';
-  static const krBuild = 20522;
+  static const krBuild = 20523;
 
   /// 한글판 정식 릴리즈
   static const String latestApp =

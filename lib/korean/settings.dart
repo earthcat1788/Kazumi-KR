@@ -17,6 +17,7 @@ class KoreanSettings extends StatefulWidget {
 class _KoreanSettingsState extends State<KoreanSettings>{
   final token=TextEditingController();
   bool busy=false;
+  bool showTmdbStatus=false;
   String status='';
   @override
   void dispose(){token.dispose();super.dispose();}
@@ -33,9 +34,9 @@ class _KoreanSettingsState extends State<KoreanSettings>{
     if(!stored)return value.isEmpty?'저장된 키를 삭제하지 못했습니다. 이번 실행에서만 해제합니다.':'키체인에 저장할 수 없어 이번 실행에서만 적용합니다.';
     return value.isEmpty?'키를 삭제했습니다.':'TMDB 연결을 확인하고 저장했습니다.';
   }
-  Future<void> perform(Future<String> Function() action)async{
+  Future<void> perform(Future<String> Function() action,{bool tmdb=false})async{
     if(busy)return;
-    setState((){busy=true;status='처리 중…';});
+    setState((){busy=true;showTmdbStatus=tmdb;status='처리 중…';});
     String message;
     try{message=await action();}catch(_){message='처리하지 못했습니다. iOS 버전과 네트워크를 확인하세요.';}
     if(mounted)setState((){busy=false;status=message;});
@@ -60,6 +61,9 @@ class _KoreanSettingsState extends State<KoreanSettings>{
           SwitchListTile(title:const Text('애니시아 편성표로 보완'),
             subtitle:const Text('공개 편성표를 받아 기기에서 원제·공식 사이트·방영일을 대조합니다. 두 서비스에 내 검색어나 시청 기록을 보내지 않습니다.'),
             value:TitleService.anissia,onChanged:(v)=>Ko.change('anissia',v)),
+          SwitchListTile(title:const Text('위키백과 한국어 작품명 보완'),
+            subtitle:const Text('한국어 작품명을 찾지 못하면 일본어 위키백과에 원제를 보내 한국어 문서명을 찾습니다.'),
+            value:Ko.prefs?.getBool('ko.wiki')??false,onChanged:(v)=>Ko.change('wiki',v)),
           SwitchListTile(title:const Text('작품명 기계번역 허용'),
             subtitle:const Text('한국어 이름을 못 찾으면 Apple 번역과 원제를 함께 표시합니다. 끄면 원제만 표시하며 줄거리 번역은 유지합니다.'),
             value:Ko.enabled('machineTitle'),onChanged:(v)=>Ko.change('machineTitle',v)),
@@ -102,21 +106,38 @@ class _KoreanSettingsState extends State<KoreanSettings>{
           final translated=await Ko.translate('你好，很高兴认识你。',code:'zh-Hans');
           return RegExp('[가-힣]').hasMatch(translated)?'번역 결과 · $translated':'중국어 간체와 한국어를 먼저 준비하세요.';
         }),child:const Text('중국어 번역 테스트')),
-        if(status.isNotEmpty)Padding(padding:const EdgeInsets.all(8),child:Text(status)),
+        if(!showTmdbStatus&&status.isNotEmpty)Padding(padding:const EdgeInsets.all(8),child:Text(status)),
         const Divider(),
-        SwitchListTile(title:const Text('위키백과 한국어 작품명 보완'),
-          subtitle:const Text('다른 곳에서 한국어 이름을 못 찾으면 일본어 위키백과에 원제를 보내 한국어 문서명을 찾습니다. 작품 상세 제목을 길게 눌러 직접 수정할 수도 있습니다.'),
-          value:Ko.prefs?.getBool('ko.wiki')??false,onChanged:(v)=>Ko.change('wiki',v)),
-        ListTile(title:Text(Ko.key.isEmpty?'TMDB 연결 · 선택 사항':'TMDB 연결됨'),subtitle:const Text('한글판 목록과 애니시아는 키가 필요 없습니다. TMDB는 개인 키를 등록하면 작품 ID로 한국어 제목·소개·포스터를 보완합니다. 연결 정보가 없거나 한글로 검색할 때 작품명 또는 검색어를 TMDB로 보낼 수 있습니다. 키는 이 기기의 키체인에 보관합니다.')),
-        TextField(controller:token,obscureText:true,enableSuggestions:false,autocorrect:false,
-          decoration:InputDecoration(labelText:'API 읽기 액세스 토큰 또는 v3 키',border:const OutlineInputBorder(),suffixIcon:IconButton(tooltip:'붙여넣기',icon:const Icon(Icons.content_paste),onPressed:()=>pasteKey(token)))),
-        const SizedBox(height:10),
-        Wrap(spacing:8,children:[
-          FilledButton(onPressed:busy?null:(){final v=token.text.trim();if(v.isNotEmpty)perform(()=>save(v));},child:const Text('확인 및 저장')),
-          if(Ko.key.isNotEmpty)TextButton(onPressed:busy?null:()=>perform(()=>save('')),child:const Text('연결 해제')),
-          TextButton(onPressed:()=>launchUrl(Uri.parse('https://www.themoviedb.org/settings/api'),mode:LaunchMode.externalApplication),child:const Text('TMDB 키 관리')),
-        ]),
-        const Divider(),
+        _serviceCard(context, Icons.photo_library_outlined, 'TMDB 연결', [
+          ListTile(
+            title:Text(Ko.key.isEmpty
+                ? '한글 포스터를 불러오려면 TMDB 연결이 필요합니다.'
+                : 'TMDB에 등록된 한글 포스터를 우선 표시합니다.'),
+            subtitle:Text(Ko.enabled('metadata')
+                ? '한글 포스터가 없으면 기존 표지를 유지합니다. 한국어 작품명과 줄거리도 함께 보완합니다.'
+                : '한글 포스터를 표시하려면 위의 ‘작품명과 줄거리’를 켜 주세요.'),
+          ),
+          Padding(
+            padding:const EdgeInsets.fromLTRB(16,8,16,16),
+            child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              TextField(controller:token,obscureText:true,enableSuggestions:false,autocorrect:false,
+                decoration:InputDecoration(labelText:'API 읽기 액세스 토큰 또는 v3 키',border:const OutlineInputBorder(),
+                  suffixIcon:IconButton(tooltip:'붙여넣기',icon:const Icon(Icons.content_paste),onPressed:()=>pasteKey(token)))),
+              const SizedBox(height:10),
+              Wrap(spacing:8,runSpacing:4,children:[
+                FilledButton(onPressed:busy?null:(){final v=token.text.trim();if(v.isNotEmpty)perform(()=>save(v),tmdb:true);},child:const Text('확인 및 저장')),
+                if(Ko.key.isNotEmpty)TextButton(onPressed:busy?null:()=>perform(()=>save(''),tmdb:true),child:const Text('연결 해제')),
+                TextButton(onPressed:()=>launchUrl(Uri.parse('https://www.themoviedb.org/settings/api'),mode:LaunchMode.externalApplication),child:const Text('TMDB 키 관리')),
+              ]),
+              if(showTmdbStatus&&status.isNotEmpty)
+                Padding(padding:const EdgeInsets.only(top:8),child:Text(status)),
+              const SizedBox(height:8),
+              Text('작품 ID가 없거나 한글로 검색할 때 작품명이나 검색어를 TMDB에 보낼 수 있습니다. 키는 이 기기의 키체인에 보관합니다.',
+                style:Theme.of(context).textTheme.bodySmall),
+            ]),
+          ),
+        ],badge:Ko.key.isEmpty?'권장 사항':'연결됨'),
+        const SizedBox(height:12),
         _serviceCard(context, Icons.subtitles_outlined, '외부 자막 API 키', [
           SwitchListTile(title:const Text('외부 자막 자동 검색'),value:Ko.prefs?.getBool('ko.autoSearch')??false,
             subtitle:const Text('재생할 때 작품명과 회차를 곰랩 및 키를 등록한 사이트에 전송합니다. $subtitleOrder 순서로 찾습니다. 정확히 일치하는 파일이 한 건뿐이면 자동 적용합니다. 결과 목록에서 다음 언어로 넘어갈 수도 있습니다.'),
@@ -145,14 +166,27 @@ class _KoreanSettingsState extends State<KoreanSettings>{
       ])));
 }
 
-Widget _serviceCard(BuildContext context, IconData icon, String title, List<Widget> items) {
+Widget _serviceCard(BuildContext context, IconData icon, String title, List<Widget> items, {String? badge}) {
   final theme = Theme.of(context);
+  final heading = Text(title, style: theme.textTheme.titleMedium?.copyWith(color: theme.colorScheme.primary));
   return Card.outlined(
     margin: EdgeInsets.zero,
     child: Column(children: [
       ListTile(
         leading: Icon(icon, color: theme.colorScheme.primary),
-        title: Text(title, style: theme.textTheme.titleMedium?.copyWith(color: theme.colorScheme.primary)),
+        title: badge == null ? heading : Wrap(
+          spacing: 10, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            heading,
+            DecoratedBox(
+              decoration: ShapeDecoration(color: theme.colorScheme.secondaryContainer, shape: const StadiumBorder()),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                child: Text(badge, style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onSecondaryContainer)),
+              ),
+            ),
+          ],
+        ),
       ),
       const Divider(height: 1),
       ...items,
