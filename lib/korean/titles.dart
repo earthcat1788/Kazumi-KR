@@ -119,7 +119,7 @@ class TitleFallback {
             Text('Bangumi  ·  ${item.id}'),
             if(data['tmdb']!=null)Text('TMDB  ·  ${data['kind']}/${data['tmdb']}'
               "${data['season']==null?'':'  ·  시즌 ${data['season']}'}"),
-            if(data['firstEpisode']!=null)Text("시작 회차  ·  ${data['firstEpisode']}화"),
+            if(data['firstEpisode']!=null)Text("TMDB 시작 회차  ·  ${data['firstEpisode']}화"),
           ]);
         }),
         const SizedBox(height:12),

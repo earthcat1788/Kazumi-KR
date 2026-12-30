@@ -8,7 +8,7 @@ Future<void> _otherCaption(BuildContext context,Player p,_Finder finder,String b
   final keyHash=LocalKo.hash(body);
   final foreign=language!='ko';
   LocalKo.put(foreign?'$language.${finder.cache}':finder.cache,body);
-  LocalKo.put('checked.${finder.cache}',language);
+  LocalKo.put(finder.checkedKey,language);
   await LocalKo.box?.delete('preferred.${finder.cache}');
   if(!active())return;
   if(foreign&&Ko.engine=='manual'){

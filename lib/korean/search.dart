@@ -5,7 +5,8 @@ typedef _Hit=({String site,String name,bool exact,Future<Uint8List> Function() f
 class _Finder {
   final BangumiItem item;
   final int _localEpisode;
-  int get episode => _localEpisode + (TitleService.firstEpisode(item.id) ?? 1) - 1;
+  int get episode => query.episode;
+  int get season => query.season;
   final bool english;
   bool arabic=false;
   String? mobilePage;
@@ -26,7 +27,7 @@ class _Finder {
     await Future.wait([
       if(kurumi&&season==1)guard('SubDL 웹',()=>loadPage(Uri.parse(kurumiPage))),
       if(key.isNotEmpty)guard('SubDL 추가 검색',()async{
-        final q=tmdb!=null?'':en.isEmpty?title:en;
+        final q=tmdb!=null?'':SubtitleQuery.base(en.isEmpty?title:en);
         await subdl(key,q,wide:true);
       }),
     ]);
@@ -35,16 +36,23 @@ class _Finder {
   String en='';
   String get lang=>english?'en':'ko';
   String get label=>english?'영어':'한글';
-  Set<String> get titles=>{if(english)en,ko,title,en,item.nameCn,...?TitleService.pack.aliases[item.id]}..remove('');
+  Set<String> get names => {
+    if(english) en, ko, title, en, SubtitleQuery.clean(item.nameCn),
+    ...?TitleService.pack.aliases[item.id]?.map(SubtitleQuery.clean),
+  }..remove('');
+  Set<String> get titles => {
+    ...names, if(!movie) ...names.map(SubtitleQuery.base),
+  }..remove('');
   String get storage=>english?'en.$cache':cache;
   bool closed=false;
   final ids=<String>{};
   void add(String id,_Hit h){
-    if(closed||!ids.add(id))return;
+    if(closed||ids.contains(id))return;
     if(!movie&&!h.site.startsWith('SubDL')){
       final sn=seasonOf(h.name),ep=episodeOf(h.name);
       if((sn!=null&&sn!=season)||(ep!=null&&ep!=episode))return;
     }
+    ids.add(id);
     hits.add(h);
   }
   final hits=<_Hit>[];
@@ -54,46 +62,49 @@ class _Finder {
     if(!closed)attempts.putIfAbsent(site,()=><String>{}).add(query);
   }
   String get report=>[
-    '$label 자막 · $code · ${hits.length}건',
+    '$label 자막 · $searchTitle${movie ? "" : " · $code"} · ${hits.length}건',
     for(final e in attempts.entries)'${e.key}\n${e.value.join(" · ")}',
     ...notes.toSet(),
   ].join('\n\n');
   final dio=Dio(BaseOptions(connectTimeout:const Duration(seconds:6),receiveTimeout:const Duration(seconds:12),followRedirects:false));
-  late String title=item.name.trim().isEmpty?item.nameCn:item.name;
-  late String ko=TitleService.saved(item.id)??title;
-  late final int season=TitleService.season(item.id)??seasonOf(title)??int.tryParse(RegExp(r'(?:第|season\s*)(\d+)',caseSensitive:false).firstMatch(title)?.group(1)??'')??1;
-  bool movie=false;
+  late final String rawTitle=item.name.trim().isEmpty?item.nameCn:item.name;
+  late final String title=SubtitleQuery.clean(rawTitle);
+  late SubtitleQuery query=makeQuery(TitleService.saved(item.id)??title);
+  SubtitleQuery makeQuery(String localized) => SubtitleQuery(
+    selected:_localEpisode,
+    localized:localized,
+    originals:[title, TitleService.links[item.id]?.original??'',item.nameCn],
+    mappedSeason:TitleService.season(item.id),
+    firstEpisode:TitleService.firstEpisode(item.id),
+    movie:movie,
+  );
+  late bool movie=TitleService.links[item.id]?.kind=='movie';
   String? tmdb;
-  // Keep existing per-Bangumi storage keys when correcting remote numbering.
-  late final int _storageSeason=seasonOf(title)??int.tryParse(RegExp(r'(?:第|season\s*)(\d+)',caseSensitive:false).firstMatch(title)?.group(1)??'')??1;
+  late final int _storageSeason=storedSeasonOf(rawTitle);
   String get cache=>'sub.${item.id}.$_storageSeason.$_localEpisode';
-  String get phrase=>english?'${en.isEmpty?title:en} ${movie?"":code} English subtitles':movie?'$ko 한글자막':'$ko ${episode}화 한글자막';
-  String get code=>'S${season.toString().padLeft(2,"0")}E${episode.toString().padLeft(2,"0")}';
+  // Preserve files for export, but don't auto-load a previously ambiguous match.
+  String get checkedKey => TitleService.season(item.id)!=null&&season!=TitleService.season(item.id)
+      ? 'checked.$code.$cache' : 'checked.$cache';
+  String get ko=>query.korean;
+  String get code=>query.code;
+  String get searchTitle=>query.display;
+  String get phrase=>english
+      ? '${en.isEmpty?title:en} ${movie?"":code} English subtitles'
+      : '$searchTitle 한글자막';
   bool match(String name){
     final t=Ko.normalize(name);
-    return titles.map(Ko.normalize).any((q)=>q.length>=2&&t.contains(q))&&
-      (movie||RegExp('(?:${code}|제?0*${episode}화|第0*${episode}話)(?![0-9])',caseSensitive:false).hasMatch(name));
+    return query.matchesEpisode(name) &&
+        titles.map(Ko.normalize).any((q)=>q.length>=2&&t.contains(q));
   }
   Future<void> lookup()async{
     final meta=await Ko.metadata(item);
-    if(meta['tmdb']!=null)en=await KoTitles.localized('${meta["kind"]}/${meta["tmdb"]}','en-US');
     tmdb=meta['tmdb'];
-    ko=meta['title']??title;
-    movie=meta['kind']=='movie';
-
+    if(tmdb!=null)en=SubtitleQuery.clean(await KoTitles.localized('${meta["kind"]}/$tmdb','en-US'));
+    movie=meta['kind']=='movie'||TitleService.links[item.id]?.kind=='movie';
+    query=makeQuery(meta['title']??TitleService.saved(item.id)??title);
     if(en.isEmpty&&RegExp('[a-zA-Z]').hasMatch(title))en=title;
-    final variants=<String>{
-      ...titles,
-      for(final t in titles)t.replaceAll(RegExp(r'\s+'),''),
-      for(final t in titles)t.replaceAll(RegExp(r'[^\w가-힣ぁ-ヿ一-龥]+'),' ').trim(),
-    }..remove('');
-    final queries=<String>[
-      ...variants.take(8),
-      if(!movie)'$ko ${episode}화',
-      '${en.isEmpty?title:en} ${movie?"":code}'.trim(),
-      if(!english)...['$ko 자막','$title 한글자막','${ko.replaceAll(" ","")}한글자막','$ko smi'],
-      if(english)...['${en.isEmpty?title:en} subtitles','$title srt'],
-    ].toSet().toList();
+    final queries=query.keywords(english:english,original:title,en:en,alternatives:names);
+    final apiNames=query.apiNames([en,title,ko,item.nameCn]);
     int next=0;
     Future<void> worker()async{
       while(next<queries.length&&!closed){
@@ -109,8 +120,7 @@ class _Finder {
       guard('곰랩',worker),guard('곰랩',worker),
       for(final e in {'subdl':subdl,'opensubtitles':opensubs,'subsource':subsource}.entries)
         if(Ko.keys[e.key]?.isNotEmpty==true)guard(e.key,()async{
-          for(final q in {if(tmdb!=null&&e.key!='subsource') '',if(en.isNotEmpty)en,title,ko,item.nameCn}){
-            if(q.trim().isEmpty&&(q.isNotEmpty||tmdb==null||e.key=='subsource'))continue;
+          for(final q in {if(tmdb!=null&&e.key!='subsource') '',...apiNames}){
             if(closed)break;
             final site={'subdl':'SubDL','opensubtitles':'OpenSubtitles','subsource':'SubSource'}[e.key];
             record(site!,q.isEmpty?'TMDB ID $tmdb':q);
@@ -172,7 +182,7 @@ class _Finder {
     }
   }
   Future<void> subdl(String key,String q,{bool wide=false})async{
-    final primary=q.isEmpty||tmdb==null&&q==(en.isEmpty?title:en);
+    final primary=q.isEmpty||tmdb==null&&q==SubtitleQuery.base(en.isEmpty?title:en);
     for(final bySeason in [if(!wide)false,if(primary&&!movie||wide)true]){
       for(int page=1;page<=3&&!closed;page++){
         final before=ids.length;
@@ -349,10 +359,10 @@ Future<void> searchExternal(BuildContext context,Player p,BangumiItem item,int e
   try{
     // Older versions associated files with list offsets. Retain old exports,
     // but require a fresh selection before autoplaying those captions.
-    final trusted=LocalKo.box?.get('checked.${finder.cache}');
+    final trusted=LocalKo.box?.get(finder.checkedKey);
     String? text=auto&&trusted=='ko'?LocalKo.box?.get(finder.cache):null;
     String name='저장한 한글 자막';
-    if(auto){
+    if(auto&&(trusted!=null||finder.checkedKey=='checked.${finder.cache}')){
       final original=LocalKo.box?.get('en.${finder.cache}');
       final arabic=LocalKo.box?.get('ar.${finder.cache}');
       final preferred=LocalKo.box?.get('preferred.${finder.cache}');
@@ -365,7 +375,7 @@ Future<void> searchExternal(BuildContext context,Player p,BangumiItem item,int e
       if(body!=null){await _otherCaption(context,p,finder,body,'ar',active,tell);return;}
     }
     if(text==null){
-      if(!auto)tell('${ep}화 한글 자막 검색 중 · 사용 가능한 원제·한글명·영문명과 작품 ID 활용');
+      if(!auto)tell('${finder.searchTitle} · 한글 자막 검색 중');
       await finder.lookup();
       if(!active())return;
       final koreanReport=finder.report;
@@ -411,7 +421,7 @@ Future<void> searchExternal(BuildContext context,Player p,BangumiItem item,int e
     }
     if(finder.english||name!='저장한 한글 자막'){
       LocalKo.put(finder.storage,text);
-      LocalKo.put('checked.${finder.cache}',finder.lang);
+      LocalKo.put(finder.checkedKey,finder.lang);
     }
     if(!finder.english&&name!='저장한 한글 자막')await LocalKo.box?.delete('preferred.${finder.cache}');
     if(finder.english&&Ko.engine=='manual'){

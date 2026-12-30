@@ -5,9 +5,13 @@ class SeriesName {
   final int? number;
   const SeriesName(this.base,this.number);
 
+  // Builds up to 20520 appended a database offset to some display names.
+  static String clean(String name) => name.trim().replaceFirst(
+      RegExp(r'\s*[(（]\s*\d+\s*화\s*부터\s*[)）]$'), '').trim();
+
   static SeriesName parse(String name){
-    final text=name.trim();
-    final suffix=RegExp(r'(?:\s*[-:：]?\s*(?:season\s*(\d{1,2})|第?\s*(\d{1,2})\s*[期季기]|(\d{1,2})(?:st|nd|rd|th)\s+season|\bs(\d{1,2})))$',caseSensitive:false).firstMatch(text);
+    final text=clean(name);
+    final suffix=RegExp(r'\s*[-:：]?\s*[(（]?\s*(?:(?:season|시즌|シーズン)\s*(\d{1,2})|(?:第|제)?\s*(\d{1,2})\s*[期季기]|(\d{1,2})(?:st|nd|rd|th)\s*(?:season|シーズン)|\bs(\d{1,2}))\s*[)）]?$',caseSensitive:false).firstMatch(text);
     if(suffix==null||suffix.start==0)return SeriesName(text,null);
     final n=int.parse(suffix.groups([1,2,3,4]).whereType<String>().single);
     return n==0?SeriesName(text,null):SeriesName(text.substring(0,suffix.start).trim(),n);

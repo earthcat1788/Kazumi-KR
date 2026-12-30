@@ -2,7 +2,7 @@
 int? episodeOf(String text){
   for(final re in [
     RegExp(r's\d{1,2}[ ._-]*e(?:p)?[ ._-]*(\d{1,4})(?!\d)',caseSensitive:false),
-    RegExp(r'(?:\be(?:p(?:isode)?)?[ ._-]*|第\s*)(\d{1,4})(?!\d|[.][0-9])',caseSensitive:false),
+    RegExp(r'(?:\be(?:p(?:isode)?)?[ ._-]*|第\s*)(\d{1,4})(?!\d|[.][0-9]|\s*(?:期|季|クール|部|シーズン))',caseSensitive:false),
     RegExp(r'(?:^|[^0-9])(\d{1,4})\s*[화話集话]'),
     RegExp(r'^(?:\[.*?\]\s*)?(\d{1,3})(?:\.(?:srt|ass|ssa|vtt|smi|sami))?$',caseSensitive:false),
     RegExp(r'(?:\s-\s*|\[)(\d{1,3})(?:v\d+)?(?:\]|\s|\.|$)',caseSensitive:false),
@@ -15,8 +15,18 @@ int? episodeOf(String text){
 }
 
 int? seasonOf(String text){
+  final m=RegExp(
+    r'(?:^|[^a-z0-9])s(?:eason)?[ ._-]*(\d{1,2})(?=[ ._-]*ep?\d|[^a-z0-9]|$)'
+    r'|(?:시즌|シーズン)\s*(\d{1,2})(?!\d)'
+    r'|(?:^|[^\d])(?:第|제)?\s*(\d{1,2})\s*(?:[期季]|기(?![가-힣])|(?:st|nd|rd|th)\s*(?:season|シーズン))'
+    r'|\b(\d{1,2})x\d{1,3}\b',caseSensitive:false).firstMatch(text);
+  return m==null?null:int.tryParse(m.groups([1,2,3,4]).whereType<String>().single);
+}
+
+// Keep old cache keys stable, even for titles whose season is now recognized.
+int storedSeasonOf(String text){
   final m=RegExp(r'(?:\bs(?:eason)?[ ._-]*|第\s*)(\d{1,2})(?=[ ._-]*e\d|[ ._-]|季|期|$)|\b(\d{1,2})x\d{1,3}\b',caseSensitive:false).firstMatch(text);
-  return m==null?null:int.tryParse((m[1]??m[2])!);
+  return int.tryParse(m?[1]??m?[2]??RegExp(r'(?:第|season\s*)(\d+)',caseSensitive:false).firstMatch(text)?[1]??'')??1;
 }
 
 typedef SubFile=({String path,String name,bool exact});
@@ -54,7 +64,7 @@ List<SubFile> subFiles(Map row,int season,int episode,String lang,{bool movie=fa
         if(numbers.any((n)=>n!=episode))continue;
         if(children&&numbers.isEmpty)continue;
         if(uncertain&&numbers.isEmpty)continue;
-        exact=numbers.isNotEmpty&&!uncertain;
+        exact=numbers.isNotEmpty&&!uncertain&&(season==1||seasons.contains(season));
       }
     }
     out.add((path:path,name:label.isEmpty?path:label.join(' · '),exact:exact));

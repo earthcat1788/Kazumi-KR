@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 import '../lib/korean/title_catalog.dart';
 import '../lib/korean/tmdb.dart';
+import '../lib/korean/subtitle_query.dart';
+import '../lib/korean/episode_match.dart';
 
 void check(bool ok, String label) {
   if (!ok) throw StateError(label);
@@ -12,6 +14,50 @@ Future<void> main() async {
   final data = File('assets/statements/ko_titles.json').readAsStringSync();
   final pack = TitlePack.decode(data);
   final index = TitleLink.read(File('assets/statements/ko_index.json').readAsStringSync());
+  final dangers = index[441795]!;
+  const series = '내 마음의 위험한 녀석';
+  const seasonName = '$series 2기';
+  const stale = '$seasonName (13화부터)';
+  const en = 'The Dangers in My Heart';
+  check(dangers.id=='207250' && dangers.season==1 && dangers.episode==13 &&
+      pack.titles[441795]==seasonName && pack.titles[394260]==series, 'real S01E13 catalog fixture');
+  SubtitleQuery selected(int ep) => SubtitleQuery(selected:ep, localized:stale,
+      originals:['僕の心のヤバイやつ 第2期', dangers.original, '我心里危险的东西 第二季'],
+      mappedSeason:dangers.season, firstEpisode:dangers.episode);
+  final q = selected(1);
+  final terms = q.keywords(english:false, original:dangers.original, en:en,
+      alternatives:[stale, '내마위 2기']);
+  check(q.code=='S02E01' && q.season==2 && q.episode==1 && selected(2).code=='S02E02' &&
+      selected(13).code=='S02E13' && selected(13).display=='$seasonName 13화',
+      'player episodes 1, 2, 13 follow broadcast season');
+  check(terms[0]=='$seasonName 1화' && terms[1]==seasonName &&
+      terms.contains('$seasonName 1화 smi') && terms.contains('$seasonName smi') &&
+      terms.contains('$seasonName 01화') && terms.contains('$en S02E01') &&
+      !terms.any((t)=>RegExp('화부터|13화|2기 2기|S01E13').hasMatch(t)), 'clean season and episode searches including SMI');
+  print('GOM query fixture ${terms.take(7).join(" · ")}');
+  final api = q.apiNames([en, dangers.original, stale, '']);
+  check(api.length==3 && api.containsAll({series,en,'僕の心のヤバイやつ'}) &&
+      q.keywords(english:true,original:dangers.original,en:en,alternatives:[stale]).first=='$en S02E01',
+      'API names and English backup without offset or duplicated season');
+  check(['$series 2기 1화.smi','내마위2기01화.smi','$series 시즌 2 제1화','$en.S02E01.srt','第2期 第01話.ass'].every(q.matchesEpisode) &&
+      !['$series 1기 1화.smi','$series 2기 11화','$series 2기 13화','$series 1화','S01E13','第2期','第2クール'].any(q.matchesEpisode) &&
+      episodeOf('第2期')==null && episodeOf('第2クール')==null,'require season and episode evidence');
+  check(['작품 2기','작품 제2기','작품 시즌 2','작품 Season 2','작품 2nd Season','作品(第2期)','作品 第2季'].every((title)=>
+      SubtitleQuery(selected:1,localized:'작품',originals:[title],mappedSeason:1,firstEpisode:25).code=='S02E01'),
+      'recognize explicit seasons across languages');
+  check(SubtitleQuery(selected:1,localized:'작품 3기',originals:['作品(第3期)'],mappedSeason:1,firstEpisode:49).code=='S03E01' &&
+      SubtitleQuery(selected:1,localized:'작품 2기',originals:['作品(第2期)第2クール'],mappedSeason:2,firstEpisode:13).code=='S02E13' &&
+      SubtitleQuery(selected:1,localized:'작품',originals:['作品 第2クール'],mappedSeason:1,firstEpisode:13).code=='S01E13' &&
+      SubtitleQuery(selected:1,localized:'작품',originals:['作品'],mappedSeason:0,firstEpisode:2).code=='S00E02' &&
+      SubtitleQuery(selected:1,localized:'영화 (2026)',originals:['映画'],movie:true).display=='영화 (2026)',
+      'season 3, split cours, specials and films remain distinct');
+  final files=subFiles({'season':2,'full_season':true,'unpack_files':[
+    for(final n in ['2기 1화','2기 11화','1기 1화','2기 13화']){'name':'$series $n.smi','url':'/subtitle/$n'}
+  ]},q.season,q.episode,'ko');
+  check(files.single.exact && files.single.name=='$seasonName 1화.smi', 'season pack contains exactly the selected episode');
+  final old = await LinkedTitle.resolve(dangers,dangers.original,
+      {'mapping':'direct-v1/${dangers.path}','title':stale},null);
+  check(old['title']==seasonName && old['firstEpisode']=='13', 'legacy offline title cleans only the hint');
   final nia = index[624085]!;
   check(nia.id=='312850' && nia.kind=='tv' &&
     pack.titles[624085]=='흉란영애 니아 리스톤 병약한 영애로 전생한 살신 무인의 화려한 무쌍담' &&
@@ -45,7 +91,7 @@ Future<void> main() async {
   await LinkedTitle.resolve(nia,nia.original,direct,mock);
   check(requests.join()=='tv/312850' && direct['title']=='등록 제목', 'ID without multi-search, warm cache');
   final split=await LinkedTitle.resolve(TitleLink('','','','tv/7/season/2/episode/13'),'例',{},mock);
-  check(split['season']=='2' && split['firstEpisode']=='13' && split['summary']=='시즌 줄거리',
+  check(split['title']=='등록 제목 2기' && split['season']=='2' && split['firstEpisode']=='13' && split['summary']=='시즌 줄거리',
       'split cour and start episode');
   final special=await LinkedTitle.resolve(TitleLink('','','','tv/7/season/0/episode/2'),'例',{},mock);
   check(special['title']=='등록 제목 · 외전', 'special with episode name');

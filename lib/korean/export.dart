@@ -45,8 +45,7 @@ Future<void> _exportCaption(BuildContext context,_Finder finder,List<_Export> fi
           onTap:()=>Navigator.pop(ctx,file)),
     ])));
   if(selected==null||!context.mounted)return;
-  final meta=LocalKo.box?.get('tmdb.${finder.item.id}');
-  final String title=meta==null?finder.title:(jsonDecode(meta)['title']??finder.title);
+  final title=finder.ko;
   final stem=String.fromCharCodes(title.replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1F]'),'_').trim().runes.take(52));
   final name='${stem.isEmpty?"Kazumi":stem}.${finder.code}.${selected.suffix}.${_extension(selected.body)}';
   try{

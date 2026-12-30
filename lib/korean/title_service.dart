@@ -23,7 +23,7 @@ class TitleService {
     if(raw!=null){
       try {
         final cached=jsonDecode(raw)['title'];
-        if(cached is String && cached.isNotEmpty)return cached;
+        if(cached is String && cached.isNotEmpty)return SeriesName.clean(cached);
       } catch(_) {}
     }
     return schedule(id);

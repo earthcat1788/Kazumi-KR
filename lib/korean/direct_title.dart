@@ -14,6 +14,7 @@ class LinkedTitle {
       if (season!=null) 'season':'$season',
       if (episode!=null) 'firstEpisode':'$episode',
     };
+    if (result['title']!=null) result['title']=SeriesName.clean(result['title']!);
     final now = DateTime.now().millisecondsSinceEpoch;
     final stamp = int.tryParse(result['checked'] ?? '') ?? 0;
     final ttl = KoreanMetadata.complete(result) ? const Duration(days:14) : const Duration(hours:6);
@@ -34,10 +35,10 @@ class LinkedTitle {
         final specific = original != null &&
             KoreanMetadata.normalize(seasonTitle).contains(KoreanMetadata.normalize(original)) &&
             KoreanMetadata.normalize(seasonTitle)!=KoreanMetadata.normalize(original);
-        final explicit = SeriesName.parse(name).number;
+        final explicit = SeriesName.parse(name).number ?? SeriesName.parse(link.original).number;
         if (original != null && season > 0) {
           final base = specific ? seasonTitle : SeriesName(name,explicit ?? season).format(original);
-          result['title'] = episode != null && episode>1 ? '$base (${episode}화부터)' : base;
+          result['title'] = base;
         }
         if (season == 0 && episode != null) {
           final ep = await fetch(link.path, {});
